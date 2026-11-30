@@ -8762,6 +8762,12 @@ async function epRenderAgendaFt(h,pel,data,adm){
  }catch(err){if(h.isConnected&&h.dataset.epReq===req)h.textContent=err.message;}
 }
 function epChaveReFt(v){return String(v||'').replace(/\D/g,'').slice(0,6);}
+function epOrigensSelecionadasResenhaFt(pel){
+ const box=document.getElementById('resenhaEfetivosOrigem');
+ if(!box||!epGestorClienteFt())return pel?[pel]:[];
+ const marcados=Array.from(box.querySelectorAll('input[name="efetivoOrigem"]:checked')).map(x=>x.value);
+ return marcados.length?marcados:[pel].filter(Boolean);
+}
 async function epBuscarResenhaFt(pel,data){
  // Consulta a rota própria da resenha: ela retorna as ausências de todo o Pel.
  // espaco_pel_dados é escopada por perfil/RE e pode ocultar a folga de um colega.
@@ -8777,7 +8783,7 @@ async function epBuscarResenhaFt(pel,data){
 async function epPreviaResenhaFt(){
  const gestorDisponibilidade=epGestorClienteFt()&&!APP.resenhaEdicao;
  if(!gestorDisponibilidade)void cursosPreviaResenhaFt();
- const folgas=document.getElementById('epPreviaResenha'),ferias=document.getElementById('epPreviaFerias'),afastamentosBox=document.getElementById('afastamentosPeriodoPreviaFt'),pel=document.getElementById('resenhaPelotao')?.value,data=document.getElementById('resenhaDataEscala')?.value,origem=gestorDisponibilidade?(document.getElementById('resenhaEfetivoOrigem')?.value||pel):pel;
+ const folgas=document.getElementById('epPreviaResenha'),ferias=document.getElementById('epPreviaFerias'),afastamentosBox=document.getElementById('afastamentosPeriodoPreviaFt'),pel=document.getElementById('resenhaPelotao')?.value,data=document.getElementById('resenhaDataEscala')?.value,origens=gestorDisponibilidade?epOrigensSelecionadasResenhaFt(pel):(pel?[pel]:[]);
  if(!folgas||!ferias||!afastamentosBox)return;
  const req=String((Number(folgas.dataset.req)||0)+1);folgas.dataset.req=req;
  const atual=()=>folgas.isConnected&&ferias.isConnected&&folgas.dataset.req===req;
@@ -8785,10 +8791,10 @@ async function epPreviaResenhaFt(){
   folgas.textContent='Escolha o pelotão e a data para ver as folgas e dispensas automáticas.';
   ferias.textContent='Escolha o pelotão e a data para consultar as férias do PAF.';
   afastamentosBox.textContent='Escolha o pelotão e a data para consultar LP, LTS, Conval e outros afastamentos.';
-  if(gestorDisponibilidade){EP_RESENHA_GESTOR_DISP={pel:'',origem:'',data:'',carregando:false,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
+  if(gestorDisponibilidade){EP_RESENHA_GESTOR_DISP={pel:'',origens:[],data:'',carregando:false,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
   return;
  }
- if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origem,data,carregando:true,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
+ if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:true,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
  folgas.textContent='Consultando folgas e dispensas…';
  ferias.textContent='Consultando férias do PAF…';
  afastamentosBox.textContent='Consultando afastamentos registrados…';
@@ -8804,31 +8810,33 @@ async function epPreviaResenhaFt(){
    const efetivo=(APP.dadosResenha?.efetivoCadastro||APP.dadosResenha?.efetivoAtivo||[]);
    let ausentes=new Set();
    if(gestorDisponibilidade){
-    if(origem==='ADM'){
-     const paf=await epPafResenhaGestorFt(Number(String(data).slice(0,4)));if(!atual())return;
-     if(!Array.isArray(r.ferias)){
-      const feriasPel=epPafAusentesGestorFt(paf,pel,efetivo,data);
-      r.ferias=Array.from(feriasPel).map(re=>{const pm=efetivo.find(p=>epChaveReGestorFt(p.re)===re);return {re,nome:pm?.rotulo||pm?.nomeCompleto||re};});
-     }
-     ausentes=epPafAusentesGestorFt(paf,'ADM',efetivo,data);
-    }else{
-     (r.itens||[]).concat(r.bloqueiosEquipe||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
-     (r.afastamentos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
-     if(Array.isArray(r.ferias))r.ferias.forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
-     else{
+    const ausentesPorFonte=[];
+    for(const origem of origens){
+     if(origem==='ADM'){
       const paf=await epPafResenhaGestorFt(Number(String(data).slice(0,4)));if(!atual())return;
-      const afastados=epPafAusentesGestorFt(paf,origem,efetivo,data);afastados.forEach(re=>ausentes.add(re));
-      if(origem===pel)r.ferias=Array.from(afastados).map(re=>{const pm=efetivo.find(p=>epChaveReGestorFt(p.re)===re);return {re,nome:pm?.rotulo||pm?.nomeCompleto||re};});
+      ausentesPorFonte.push(epPafAusentesGestorFt(paf,'ADM',efetivo,data));
+      continue;
      }
-     if(origem!==pel){
-      const [consultaOrigem,cursosOrigem]=await Promise.all([epBuscarResenhaFt(origem,data),cursosBuscarResenhaFt(origem,data)]);if(!atual())return;
-      (consultaOrigem.itens||[]).concat(consultaOrigem.bloqueiosEquipe||[],consultaOrigem.afastamentos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
-      if(Array.isArray(consultaOrigem.ferias))consultaOrigem.ferias.forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
-      (cursosOrigem||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
+     let consulta=origem===pel?r:await epBuscarResenhaFt(origem,data);
+     let cursosFonte=origem===pel?cursos:await cursosBuscarResenhaFt(origem,data);
+     if(!atual())return;
+     const ausentesFonte=new Set();
+     (consulta.itens||[]).concat(consulta.bloqueiosEquipe||[],consulta.afastamentos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
+     (consulta.ferias||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
+     (cursosFonte||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
+     if(!Array.isArray(consulta.ferias)){
+      const paf=await epPafResenhaGestorFt(Number(String(data).slice(0,4)));if(!atual())return;
+      const feriasFonte=epPafAusentesGestorFt(paf,origem,efetivo,data);feriasFonte.forEach(re=>ausentesFonte.add(re));
+      if(origem===pel)r.ferias=Array.from(feriasFonte).map(re=>{const pm=efetivo.find(p=>epChaveReGestorFt(p.re)===re);return {re,nome:pm?.rotulo||pm?.nomeCompleto||re};});
      }
+     ausentesPorFonte.push(ausentesFonte);
     }
+    for(const fonte of ausentesPorFonte)fonte.forEach(re=>ausentes.add(re));
+   }else{
+    (r.itens||[]).concat(r.bloqueiosEquipe||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
+    (r.afastamentos||[]).concat(r.ferias||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
    }
-   EP_RESENHA_GESTOR_DISP={pel,origem,data,carregando:false,erro:'',ausentes};epAplicarListaGestorResenhaFt();
+   EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:false,erro:'',ausentes};epAplicarListaGestorResenhaFt();
   }
   if(gestorDisponibilidade){
    const painelCursos=document.getElementById('cursosPreviaResenhaFt');if(painelCursos&&painelCursos.isConnected)painelCursos.innerHTML=cursos.length?'<ul>'+cursos.map(c=>'<li>'+escapar(c.nome)+' · Curso</li>').join('')+'</ul>':'Nenhum curso para este pelotão e data.';
@@ -8843,7 +8851,7 @@ async function epPreviaResenhaFt(){
   }
  }catch(err){
   if(!atual())return;
-  if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origem,data,carregando:false,erro:'Afastamentos não conferidos',ausentes:new Set()};epAplicarListaGestorResenhaFt({erro:err.message||'falha na consulta'});}
+  if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:false,erro:'Afastamentos não conferidos',ausentes:new Set()};epAplicarListaGestorResenhaFt({erro:err.message||'falha na consulta'});}
   if(gestorDisponibilidade){const pc=document.getElementById('cursosPreviaResenhaFt');if(pc)pc.textContent='Não foi possível confirmar os cursos. A lista de equipes foi bloqueada.';}
   if(folgas.textContent==='Consultando folgas e dispensas…')folgas.textContent=err.message;
   if(afastamentosBox.textContent==='Consultando afastamentos registrados…')afastamentosBox.textContent='Não foi possível confirmar os afastamentos cadastrados. A resenha não deve ser enviada.';
@@ -15292,13 +15300,13 @@ function epMesclarResenhaFt(payload,auto){
                   </div>
 
                   ${epGestorClienteFt() && !edicao ? `<div class="resenha-form-field">
-                    <label>Efetivo para seleção</label>
-                    <select id="resenhaEfetivoOrigem" name="efetivoOrigem" aria-label="Efetivo de origem dos policiais">
-                      <option value="1º PEL">1º PEL</option>
-                      <option value="2º PEL">2º PEL</option>
-                      <option value="ADM">ADM</option>
-                    </select>
-                    <small>Define de qual efetivo virão os policiais selecionáveis. O Pelotão da resenha permanece o escolhido acima.</small>
+                    <label>Efetivos para seleção</label>
+                    <div id="resenhaEfetivosOrigem" role="group" aria-label="Efetivos que poderão ser selecionados" style="display:flex;gap:10px;flex-wrap:wrap;padding:8px 0">
+                      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="efetivoOrigem" value="1º PEL"> 1º PEL</label>
+                      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="efetivoOrigem" value="2º PEL"> 2º PEL</label>
+                      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="efetivoOrigem" value="ADM"> ADM</label>
+                    </div>
+                    <small>Marque um ou mais efetivos para combinar as listas. O Pelotão de destino da resenha permanece o escolhido acima.</small>
                   </div>` : ''}
 
                   <div class="resenha-form-field">
@@ -15397,10 +15405,22 @@ function epMesclarResenhaFt(payload,auto){
         pel.value=contexto.pel; pel.disabled=true;
         if(contexto.horario && !edicao)document.getElementById('resenhaHorarioEscala').value=contexto.horario;
       }
-      const origem=document.getElementById('resenhaEfetivoOrigem');
-      if(origem){const pelAtual=document.getElementById('resenhaPelotao')?.value;if(pelAtual){origem.value=pelAtual;origem.dataset.pelAnterior=pelAtual;}origem.addEventListener('change',function(){origem.dataset.alterado='1';epPreviaResenhaFt();});}
+      const origem=document.getElementById('resenhaEfetivosOrigem');
+      if(origem){
+        const sincronizar=pelAtual=>{origem.querySelectorAll('input[name="efetivoOrigem"]').forEach(c=>{c.checked=c.value===pelAtual;});};
+        const pelAtual=document.getElementById('resenhaPelotao')?.value;if(pelAtual)sincronizar(pelAtual);
+        origem.addEventListener('change',function(){
+          origem.dataset.alterado='1';
+          if(!origem.querySelector('input[name="efetivoOrigem"]:checked')){
+            const destino=document.getElementById('resenhaPelotao')?.value;
+            const padrao=Array.from(origem.querySelectorAll('input[name="efetivoOrigem"]')).find(c=>c.value===destino);
+            if(padrao)padrao.checked=true;
+          }
+          epPreviaResenhaFt();
+        });
+      }
       for(const id of ['resenhaPelotao','resenhaDataEscala'])document.getElementById(id)?.addEventListener('change',function(){
-        if(id==='resenhaPelotao'&&origem&&!origem.dataset.alterado){origem.value=this.value;origem.dataset.pelAnterior=this.value;}
+        if(id==='resenhaPelotao'&&origem&&!origem.dataset.alterado)origem.querySelectorAll('input[name="efetivoOrigem"]').forEach(c=>{c.checked=c.value===this.value;});
         epPreviaResenhaFt();
       });
       if(!edicao)void epPreviaResenhaFt();
@@ -15586,7 +15606,7 @@ function epMesclarResenhaFt(payload,auto){
     }
 
 
-    let EP_RESENHA_GESTOR_DISP = {pel:'',origem:'',data:'',carregando:false,erro:'',ausentes:new Set()};
+    let EP_RESENHA_GESTOR_DISP = {pel:'',origens:[],data:'',carregando:false,erro:'',ausentes:new Set()};
     function epChavePelResenhaFt(v){const t=normalizarTexto(v||'').replace(/[^A-Z0-9]+/g,' ').trim();if(/(^|\s)1(\s|$)|PRIMEIRO/.test(t))return '1º PEL';if(/(^|\s)2(\s|$)|SEGUNDO/.test(t))return '2º PEL';if(/(^|\s)(ADM|ADMIN|ADMINISTRACAO|ADMINISTRATIVO)(\s|$)/.test(t))return 'ADM';return '';}
     function epChaveReGestorFt(v){return String(v||'').split('-')[0].replace(/\D/g,'').slice(0,6);}
     function epPessoaPafReFt(s,efetivo){
@@ -15643,19 +15663,19 @@ function epMesclarResenhaFt(payload,auto){
     }
     function epAplicarListaGestorResenhaFt(opcoes){
       const form=document.getElementById('formResenhaEscala');if(!form||APP.resenhaEdicao)return;
-      const st=EP_RESENHA_GESTOR_DISP,pel=st.pel,origem=st.origem||pel,dados=APP.dadosResenha||{};
-      const cadastro=(dados.efetivoCadastro||dados.efetivoAtivo||[]).filter(p=>!origem||epChavePelResenhaFt(p.pelotao)===origem);
+      const st=EP_RESENHA_GESTOR_DISP,pel=st.pel,origens=epGestorClienteFt()?(st.origens?.length?st.origens:[pel].filter(Boolean)):[pel].filter(Boolean),dados=APP.dadosResenha||{};
+      const cadastro=(dados.efetivoCadastro||dados.efetivoAtivo||[]).filter(p=>origens.includes(epChavePelResenhaFt(p.pelotao)));
       const equipes=Array.from(form.querySelectorAll('[data-tipo="FT"] .pm-select,[data-tipo="ROCAM"] .pm-select'));
       equipes.forEach(sel=>{
         const box=sel.closest('[data-tipo]'),tipo=box?.dataset.tipo,base=epGestorClienteFt()?(dados.efetivoCadastro||dados.efetivoAtivo||[]):(tipo==='ROCAM'?(dados.efetivoRocam||[]):(dados.efetivoFt||[]));
         if(!pel){epRenderSelectResenhaGestorFt(sel,[],'Selecione o Pelotão',true);return;}
         if(st.carregando){epRenderSelectResenhaGestorFt(sel,[],'Verificando disponibilidade…',true);return;}
         if(st.erro){epRenderSelectResenhaGestorFt(sel,[],opcoes?.erro||st.erro,true);return;}
-        const lista=base.filter(pm=>epChavePelResenhaFt(pm.pelotao)===(epGestorClienteFt()?origem:pel)&&!st.ausentes.has(epChaveReGestorFt(pm.re)));
+        const lista=base.filter(pm=>origens.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re)));
         epRenderSelectResenhaGestorFt(sel,lista,lista.length?'Selecione policial':'Nenhum policial disponível',false);
       });
       form.querySelectorAll('[data-tipo="FOLGA_DISPENSA"] .pm-select,[data-tipo="AFASTAMENTO"] .pm-select').forEach(sel=>{
-        epRenderSelectResenhaGestorFt(sel,cadastro,origem?'Selecione policial':'Selecione o efetivo',!origem);
+        epRenderSelectResenhaGestorFt(sel,cadastro,origens.length?'Selecione policial':'Selecione o efetivo',!origens.length);
       });
       if(opcoes?.erro){const painel=document.getElementById('epPreviaResenha');if(painel&&!painel.textContent.includes(opcoes.erro))painel.insertAdjacentHTML('beforeend','<p><strong>Disponibilidade da equipe não conferida:</strong> '+escapar(opcoes.erro)+'</p>');}
     }
@@ -15669,9 +15689,9 @@ function epMesclarResenhaFt(payload,auto){
       else if (tipo === 'ROCAM') lista = dados.efetivoRocam || [];
       else lista = dados.efetivoCadastro || dados.efetivoAtivo || [];
       if(!APP.resenhaEdicao || !epGestorClienteFt()){
-        const pel=EP_RESENHA_GESTOR_DISP.pel,origem=epGestorClienteFt()?(EP_RESENHA_GESTOR_DISP.origem||pel):pel;
-        if(!origem)return '<option value="">Selecione o efetivo</option>';
-        lista=lista.filter(pm=>epChavePelResenhaFt(pm.pelotao)===origem);
+        const pel=EP_RESENHA_GESTOR_DISP.pel,origens=epGestorClienteFt()?(EP_RESENHA_GESTOR_DISP.origens?.length?EP_RESENHA_GESTOR_DISP.origens:[pel].filter(Boolean)):[pel].filter(Boolean);
+        if(!origens.length)return '<option value="">Selecione o efetivo</option>';
+        lista=lista.filter(pm=>origens.includes(epChavePelResenhaFt(pm.pelotao)));
         if(tipo==='FT'||tipo==='ROCAM')lista=lista.filter(pm=>!EP_RESENHA_GESTOR_DISP.ausentes.has(epChaveReGestorFt(pm.re)));
       }
 
