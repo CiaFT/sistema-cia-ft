@@ -16815,7 +16815,7 @@ function epMesclarResenhaFt(payload,auto){
       });
 
       const obsEl = document.getElementById('escalaAdmObservacoes');
-      if (obsEl) obsEl.value = item.observacoes || '';
+      if (obsEl) obsEl.value = (item && item.observacoes) || '';
     }
 
 
