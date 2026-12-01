@@ -15380,6 +15380,11 @@ function epMesclarResenhaFt(payload,auto){
                   ${registroDisposicaoCiaFtBox(1)}
                 </div>
 
+                <div class="resenha-actions">
+                  <button type="button" class="resenha-action-btn" onclick="adicionarDisposicaoCiaFt()">ADICIONAR À DISPOSIÇÃO</button>
+                  <button type="button" class="resenha-action-btn" onclick="removerDisposicaoCiaFt()">REMOVER À DISPOSIÇÃO</button>
+                </div>
+
                 <div class="resenha-form-grid" style="margin-top:12px;">
                   <div class="resenha-divider-title">Folgas e Dispensas</div>
                 </div>
@@ -15981,6 +15986,32 @@ function epMesclarResenhaFt(payload,auto){
     }
 
 
+    function adicionarDisposicaoCiaFt() {
+      const wrap = document.getElementById('disposicaoCiaFtWrap');
+      if (!wrap) return;
+
+      const atual = wrap.querySelectorAll('[data-tipo="DISPOSICAO_CIA_FT"]').length;
+      if (atual >= 40) return mostrarToastFt('Limite atingido', 'A resenha permite até 40 policiais à disposição da Cia FT.');
+
+      wrap.insertAdjacentHTML('beforeend', registroDisposicaoCiaFtBox(atual + 1));
+      epAplicarListaGestorResenhaFt();
+      instalarEventosResenha();
+      atualizarDisponibilidadeResenha();
+    }
+
+
+    function removerDisposicaoCiaFt() {
+      const wrap = document.getElementById('disposicaoCiaFtWrap');
+      if (!wrap) return;
+
+      const itens = wrap.querySelectorAll('[data-tipo="DISPOSICAO_CIA_FT"]');
+      if (itens.length <= 1) return mostrarToastFt('Mínimo mantido', 'Mantenha ao menos um campo de policial à disposição.');
+
+      itens[itens.length - 1].remove();
+      atualizarDisponibilidadeResenha();
+    }
+
+
     function adicionarFolgaDispensa() {
       const wrap = document.getElementById('folgasDispensasWrap');
       if (!wrap) return;
@@ -16051,7 +16082,7 @@ function epMesclarResenhaFt(payload,auto){
       const tipoWraps = {
         FT: ['equipesFtWrap', equipeFtBox, 6],
         ROCAM: ['duplasRocamWrap', duplaRocamBox, 6],
-        DISPOSICAO_CIA_FT: ['disposicaoCiaFtWrap', registroDisposicaoCiaFtBox, 1],
+        DISPOSICAO_CIA_FT: ['disposicaoCiaFtWrap', registroDisposicaoCiaFtBox, 40],
         FOLGA_DISPENSA: ['folgasDispensasWrap', registroFolgaDispensaBox, 40],
         AFASTAMENTO: ['afastamentosWrap', registroAfastamentoBox, 40]
       };
