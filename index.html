@@ -13862,7 +13862,7 @@ function epMesclarResenhaFt(payload,auto){
 
         <div class="folga-rule-note">
           <div><strong>GERAÇÃO DE FOLGA</strong>A cada 14 lançamentos EO, o sistema soma uma FM ao saldo e reinicia o ciclo.</div>
-          <div><strong>MANTÊM O CICLO</strong>Campo vazio, FOL, ADM, FF, FM, FER, LP e EAP não somam e não zeram os dias.</div>
+          <div><strong>MANTÊM O CICLO</strong>Campo vazio, FOL, ADM, FF, FM, FC, FER, LP e EAP não somam e não zeram os dias. FC baixa 1 crédito do saldo compensatório.</div>
           <div><strong>ZERAM O CICLO</strong>DS, CM, LTS, LSV, CEP e OUT zeram os dias, sem eliminar folgas adquiridas.</div>
         </div>
         <div class="freq-note">Os lançamentos são salvos individualmente. FOLGAS mostra o saldo disponível e DIAS TRAB. mostra o progresso atual do ciclo, de 0 a 13.</div>
@@ -14107,7 +14107,7 @@ function epMesclarResenhaFt(payload,auto){
       const classes = [];
       if (codigo) classes.push('freq-preenchido');
       if (confirmado && codigo === 'EO') classes.push('folga-eo-confirmado');
-      if (confirmado && codigo === 'FOL') classes.push('folga-fol-confirmado');
+      if (confirmado && (codigo === 'FOL' || codigo === 'FC')) classes.push('folga-fol-confirmado');
       if (confirmado && codigo === 'ADM') classes.push('folga-adm-confirmado');
       if (confirmado && ['DS', 'CM', 'LTS', 'LSV', 'CEP', 'OUT'].indexOf(codigo) !== -1) {
         classes.push('folga-reset-confirmado');
