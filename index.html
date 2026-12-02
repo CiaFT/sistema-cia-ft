@@ -12595,6 +12595,11 @@ function epMesclarResenhaFt(payload,auto){
                 <option value="LP" ${registro.tipo==='LP'?'selected':''}>LP — Licença Prêmio</option>
                 <option value="LTS" ${registro.tipo==='LTS'?'selected':''}>LTS — Licença para Tratamento de Saúde</option>
                 <option value="CONVAL" ${registro.tipo==='CONVAL'?'selected':''}>Conval — Convalescença</option>
+                <option value="LSV" ${registro.tipo==='LSV'?'selected':''}>LSV — Licença Sem Vencimentos</option>
+                <option value="PATERNIDADE" ${registro.tipo==='PATERNIDADE'?'selected':''}>Licença Paternidade</option>
+                <option value="MATERNIDADE" ${registro.tipo==='MATERNIDADE'?'selected':''}>Licença Maternidade</option>
+                <option value="NUPCIAS" ${registro.tipo==='NUPCIAS'?'selected':''}>Núpcias</option>
+                <option value="LUTO" ${registro.tipo==='LUTO'?'selected':''}>Luto</option>
                 <option value="OUTROS" ${registro.tipo==='OUTROS'?'selected':''}>Outros Afastamentos</option>
               </select></label>
               <label>Data de início<input name="inicio" required type="date" value="${escaparAttr(registro.inicio||'')}"></label>
