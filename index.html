@@ -12568,10 +12568,109 @@ function epMesclarResenhaFt(payload,auto){
     function abrirOperacoesCiaFt(){
       if(!podeAcessarOperacoesCiaFt())return abrirAcessoNegado('Operações');
       window.scrollTo(0,0);
-      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
-        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Gestão da Cia FT</div><h1>OPERAÇÕES</h1><p>Registro das operações com participação da FT e lembretes para o planejamento das escalas.</p></div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
-        <div class="modal-card" style="text-align:center"><div class="menu-icon menu-icon-imagem" style="margin:0 auto 12px"><img src="./icone-operacoes-ft.webp?v=147-operacoes" alt="Ícone de operações"></div><h2>Área de operações</h2><p>Este espaço está preparado para receber o cadastro e os lembretes das operações da FT.</p><p>Os campos e o fluxo de registro serão definidos antes da implantação do formulário.</p></div>
-      </div>`;
+      const app=document.getElementById('appConteudo');
+      app.innerHTML=`<div class="page-wrap">
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Gestão da Cia FT</div><h1>OPERAÇÕES</h1><p>Calendário de operações, efetivo empenhado e prazos de envio.</p></div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <div class="modal-card"><div style="display:flex;justify-content:flex-end;margin-bottom:14px"><button type="button" class="btn-primary-soft" id="opNovaFt">INCLUIR NOVA OPERAÇÃO</button></div>
+          <div id="opAlertasFt" aria-live="polite"></div><div id="opCalendarioFt" role="status">Carregando calendário…</div>
+        </div></div>`;
+      const calendar=document.getElementById('opCalendarioFt'), alerts=document.getElementById('opAlertasFt');
+      let dados=null;
+      const isoHoje=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
+      const addDias=(iso,n)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+      const br=iso=>iso?String(iso).split('-').reverse().join('/'):'';
+      const esc=s=>typeof escapar==='function'?escapar(String(s??'')):String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const estilo=`<style>
+        .op-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:9px;overflow-x:auto;padding-bottom:8px}
+        .op-cal-day{min-height:150px;border:1px solid #cbd5e1;border-radius:12px;padding:10px;background:#fff}
+        .op-cal-day.op-hoje{border:2px solid #1769aa}.op-cal-date{font-weight:800;color:#243746;margin-bottom:8px}
+        .op-cal-op{background:#eaf3fb;border-left:4px solid #1680b9;border-radius:8px;padding:8px;margin:6px 0;font-size:.88rem}
+        .op-cal-deadline{background:#fff4d6;border-left-color:#d99000}.op-alerta{border:1px solid #d6a331;background:#fff8e5;padding:12px;border-radius:10px;margin-bottom:10px}
+        .op-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0}
+        .op-form-grid label,.op-form-wide{display:flex;flex-direction:column;gap:5px;font-weight:700;color:#43566b}
+        .op-form-grid input,.op-form-grid select,.op-form-wide input{min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 11px;background:#fff;color:#172b3d}
+        .op-span2{grid-column:span 2}.op-span3{grid-column:1/-1}.op-pels{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1px solid #d2dbe5;border-radius:10px;padding:12px}
+        .op-pels label{display:flex;flex-direction:row;align-items:center}.op-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+        @media(max-width:760px){.op-form-grid{grid-template-columns:1fr}.op-span2,.op-span3{grid-column:auto}.op-cal-grid{grid-template-columns:repeat(7,155px)}}
+      </style>`;
+      const alerta=(msg)=>{alerts.innerHTML=msg?`<div class="op-alerta">${msg}</div>`:''};
+      const executar=async(acao,d={})=>rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:acao,p_dados:d});
+      const atualizar=async()=>{
+        calendar.textContent='Carregando operações…';
+        try{
+          dados=await executar('listar',{inicio:addDias(isoHoje(),-30),fim:addDias(isoHoje(),180)});
+          if(!calendar.isConnected)return;
+          desenharCalendario();
+        }catch(e){calendar.innerHTML=`<div class="op-alerta">Não foi possível carregar as operações: ${esc(e.message)}</div><button class="btn-page" id="opRetryFt">TENTAR NOVAMENTE</button>`;calendar.querySelector('#opRetryFt')?.addEventListener('click',atualizar);}
+      };
+      function desenharCalendario(){
+        const hoje=String(dados?.hoje||isoHoje()), primeira=addDias(hoje,-((new Date(hoje+'T12:00:00Z').getUTCDay()+5)%7));
+        const lista=(dados?.operacoes||[]).filter(o=>!o.cancelado), hojeOps=lista.filter(o=>o.data===hoje), hojePrazos=lista.filter(o=>o.data_limite===hoje);
+        let avisos=[];
+        if(hojePrazos.length)avisos.push('<strong>Prazo limite para envio hoje:</strong> '+hojePrazos.map(o=>`${esc(o.nome)} — até ${esc(o.hora_limite)}`).join('; '));
+        if(hojeOps.length)avisos.push('<strong>Operação hoje:</strong> '+hojeOps.map(o=>`${esc(o.nome)} — revista às ${esc(o.hora_apresentacao)}, ${esc(o.local_revista)}`).join('; '));
+        alerta(avisos.join('<br>'));
+        let html=estilo+'<h2>Calendário de operações</h2><p>Os prazos e operações do dia aparecem em destaque para Aux Adm, Enc Adm e Gestor.</p><div class="op-cal-grid">';
+        for(let i=0;i<28;i++){
+          const dia=addDias(primeira,i), ocorr=lista.filter(o=>o.data===dia), prazos=lista.filter(o=>o.data_limite===dia);
+          const nomeDia=new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(new Date(dia+'T12:00:00Z'));
+          html+=`<section class="op-cal-day ${dia===hoje?'op-hoje':''}"><div class="op-cal-date">${nomeDia} · ${br(dia)}</div>`;
+          prazos.forEach(o=>html+=`<div class="op-cal-op op-cal-deadline"><strong>Prazo P3 / órgão</strong><br>${esc(o.nome)}<br>Até ${esc(o.hora_limite)}</div>`);
+          ocorr.forEach(o=>html+=`<div class="op-cal-op"><strong>${esc(o.nome)}</strong>${o.os?`<br>OS ${esc(o.os)}`:''}<br>Apresentação ${esc(o.hora_apresentacao)}<br>${esc(o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM')} · ${esc((o.pelotoes||[]).join(', '))}<br>${esc(o.efetivo_empenhado)} policiais</div>`);
+          if(!ocorr.length&&!prazos.length)html+='<span style="color:#8793a0">Sem operação</span>';
+          html+='</section>';
+        }
+        html+='</div>';
+        if(lista.length)html+='<h2 style="margin-top:24px">Operações cadastradas</h2><div style="display:grid;gap:10px">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>`<article class="op-cal-op"><strong>${esc(br(o.data))} — ${esc(o.nome)}</strong>${o.os?` · OS ${esc(o.os)}`:''}<br>Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)} · prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)}<br>${esc((o.pelotoes||[]).join(', '))} · ${esc(o.modalidade)} · ${esc(o.equipes_tatico)} equipe(s) Tático / ${esc(o.equipes_rocam)} ROCAM · efetivo ${esc(o.efetivo_empenhado)}${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`).join('')+'</div>';
+        calendar.innerHTML=html;
+        calendar.querySelectorAll('[data-op-editar]').forEach(b=>b.addEventListener('click',()=>abrirFormulario(lista.find(o=>o.id===b.dataset.opEditar))));
+        calendar.querySelectorAll('[data-op-cancelar]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Cancelar esta operação? Ela será retirada da Resenha e do calendário ativo.'))return;try{await executar('cancelar',{id:b.dataset.opCancelar,revisao:Number(b.dataset.rev)});await atualizar();}catch(e){alerta(esc(e.message));}}));
+      }
+      function abrirFormulario(reg={}){
+        const isEdit=!!reg.id, serviceInit=reg.pel_servico||'';
+        const dia=reg.data||isoHoje();
+        calendar.innerHTML=estilo+`<h2>${isEdit?'Editar operação':'Incluir nova operação'}</h2><p>Pelotão de serviço preenchido pela escala do dia. Gestor e Enc Adm podem acrescentar o outro Pelotão e a ADM.</p><form id="opFormFt">
+          <div class="op-form-grid">
+            <label>Data da operação<input required type="date" name="data" value="${esc(dia)}"></label>
+            <label class="op-span2">Nome da Operação<input required maxlength="160" name="nome" value="${esc(reg.nome||'')}"></label>
+            <label>OS (quando houver)<input maxlength="100" name="os" value="${esc(reg.os||'')}"></label>
+            <label>Horário de apresentação<input required type="time" name="hora_apresentacao" value="${esc(reg.hora_apresentacao||reg.inicio||'')}"></label>
+            <label class="op-span2">Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
+            <label>Data limite para envio<input required type="date" name="data_limite" value="${esc(reg.data_limite||dia)}"></label>
+            <label>Hora limite para envio<input required type="time" name="hora_limite" value="${esc(reg.hora_limite||'')}"></label>
+            <label>Força empenhada<select required name="modalidade"><option value="TATICO" ${reg.modalidade==='TATICO'?'selected':''}>Tático</option><option value="ROCAM" ${reg.modalidade==='ROCAM'?'selected':''}>ROCAM</option><option value="AMBOS" ${reg.modalidade==='AMBOS'?'selected':''}>Tático + ROCAM</option></select></label>
+            <label id="opEquipesTaticoFt">Quantidade de equipes Tático<input type="number" min="0" max="20" name="equipes_tatico" value="${esc(reg.equipes_tatico||0)}"></label>
+            <label id="opEquipesRocamFt">Quantidade de equipes ROCAM<input type="number" min="0" max="20" name="equipes_rocam" value="${esc(reg.equipes_rocam||0)}"></label>
+            <label>Quantidade de efetivo empenhada<input required type="number" min="1" max="500" name="efetivo_empenhado" value="${esc(reg.efetivo_empenhado||'')}"></label>
+            <div class="op-form-wide op-span3"><span>Pelotões / efetivo envolvidos</span><div class="op-pels" id="opPelsFt">Consultando pelotão de serviço…</div></div>
+          </div><div class="op-actions"><button type="button" class="btn-page" id="opVoltarFt">VOLTAR AO CALENDÁRIO</button><button type="submit" class="btn-primary-soft">${isEdit?'SALVAR ALTERAÇÕES':'SALVAR OPERAÇÃO'}</button></div><p id="opFormMsgFt" role="status" aria-live="polite"></p>
+        </form>`;
+        const form=calendar.querySelector('#opFormFt'), pels=calendar.querySelector('#opPelsFt'), msg=calendar.querySelector('#opFormMsgFt');
+        let podeTodos=!!dados?.pode_selecionar_todos, currentService=serviceInit;
+        const modal=form.elements.modalidade, t=form.elements.equipes_tatico.parentElement,r=form.elements.equipes_rocam.parentElement;
+        const setForca=()=>{t.hidden=modal.value==='ROCAM';r.hidden=modal.value==='TATICO';if(modal.value==='TATICO')form.elements.equipes_rocam.value=0;if(modal.value==='ROCAM')form.elements.equipes_tatico.value=0;};
+        modal.addEventListener('change',setForca);setForca();
+        async function montarPels(date,selected){
+          pels.textContent='Consultando pelotão de serviço…';
+          try{
+            const retorno=await executar('pel_servico',{data:date});currentService=retorno.pel_servico;
+            const todos=['1º PEL','2º PEL','ADM'], escolhidos=selected&&selected.length?selected:[currentService];
+            pels.innerHTML=todos.map(p=>`<label><input type="checkbox" name="pelotoes" value="${p}" ${escolhidos.includes(p)?'checked':''} ${(!podeTodos&&p!==currentService)?'disabled':''}> ${p}${p===currentService?' (serviço)':''}</label>`).join('');
+          }catch(e){pels.textContent='Não foi possível consultar o Pel de serviço: '+e.message;}
+        }
+        montarPels(dia,reg.pelotoes||[serviceInit].filter(Boolean));
+        form.elements.data.addEventListener('change',()=>montarPels(form.elements.data.value,[]));
+        calendar.querySelector('#opVoltarFt').addEventListener('click',desenharCalendario);
+        form.addEventListener('submit',async ev=>{
+          ev.preventDefault();const b=form.querySelector('[type=submit]');b.disabled=true;msg.textContent='Salvando operação…';
+          const pelotoes=Array.from(form.querySelectorAll('[name=pelotoes]:checked')).map(x=>x.value);
+          const payload={id:reg.id||null,revisao:reg.revisao||null,data:form.elements.data.value,nome:form.elements.nome.value.trim(),os:form.elements.os.value.trim(),hora_apresentacao:form.elements.hora_apresentacao.value,local_revista:form.elements.local_revista.value.trim(),data_limite:form.elements.data_limite.value,hora_limite:form.elements.hora_limite.value,pelotoes,modalidade:modal.value,equipes_tatico:Number(form.elements.equipes_tatico.value||0),equipes_rocam:Number(form.elements.equipes_rocam.value||0),efetivo_empenhado:Number(form.elements.efetivo_empenhado.value)};
+          try{await executar('salvar',payload);await atualizar();alerta('Operação salva. O calendário de Resenhas será atualizado com os Pelotões convocados.');}
+          catch(e){msg.textContent=e.message;b.disabled=false;}
+        });
+      }
+      document.getElementById('opNovaFt').addEventListener('click',()=>abrirFormulario());
+      void atualizar();
     }
 
     function podeAcessarAfastamentosFt() {
