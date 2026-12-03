@@ -9088,6 +9088,7 @@ function epMesclarResenhaFt(payload,auto){
         ROTINAS_OPERACIONAIS: { arquivo: './icone-rotinas-operacionais.png?v=131-rotinas-r2', alt: 'Rotinas Operacionais' },
         ICC: { arquivo: './icone-icc.png?v=132-icc-r1', alt: 'ICC' },
         CURSOS_CIA_FT: { arquivo:'./icone-cursos.png', alt:'' },
+        OPERACOES_CIA_FT: { arquivo:'./icone-operacoes-ft.webp?v=147-operacoes', alt:'Operações' },
         AFASTAMENTOS_CIA_FT: { arquivo:'./icone-afastamentos-ft.png?v=146-afastamentos-r1', alt:'Afastamentos' },
         QUADRO_EFETIVO: { arquivo:'./icone-quadro-efetivo.svg', alt:'Quadro de Efetivo' },
         EAP: { arquivo: './icone-eap.png?v=138-eap-r1', alt: 'EAP' },
@@ -9183,6 +9184,7 @@ function epMesclarResenhaFt(payload,auto){
     function abrirModulo(id) {
       const modulo = normalizarModuloCliente(id);
       if (modulo === 'CURSOS_CIA_FT') { abrirCursosFt(); return; }
+      if (modulo === 'OPERACOES_CIA_FT') { abrirOperacoesCiaFt(); return; }
       if (modulo === 'AFASTAMENTOS_CIA_FT') { abrirAfastamentosFt(); return; }
       if (modulo === 'QUADRO_EFETIVO') { abrirQuadroEfetivoFt(); return; }
       if (modulo === 'GESTAO_CIA_FT') { abrirGestaoCiaFt(); return; }
@@ -12559,6 +12561,19 @@ function epMesclarResenhaFt(payload,auto){
       void carregar();
     }
 
+    function podeAcessarOperacoesCiaFt() {
+      const perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      return /^(?:GESTOR(?:_FT|_TEC(?:_FT)?|_TECNICO(?:_FT)?)?|ADM_GERAL|ADMINISTRADOR_GERAL|ACESSO_TOTAL|ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|AUX_ADM(?:_FT)?|AUXILIAR_ADM_FT|AUXILIAR_ADMINISTRATIVO|CMT_CIA(?:_FT)?|COMANDANTE_CIA(?:_FT)?|COMANDANTE_DE_CIA)$/.test(perfil);
+    }
+    function abrirOperacoesCiaFt(){
+      if(!podeAcessarOperacoesCiaFt())return abrirAcessoNegado('Operações');
+      window.scrollTo(0,0);
+      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Gestão da Cia FT</div><h1>OPERAÇÕES</h1><p>Registro das operações com participação da FT e lembretes para o planejamento das escalas.</p></div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <div class="modal-card" style="text-align:center"><div class="menu-icon menu-icon-imagem" style="margin:0 auto 12px"><img src="./icone-operacoes-ft.webp?v=147-operacoes" alt="Ícone de operações"></div><h2>Área de operações</h2><p>Este espaço está preparado para receber o cadastro e os lembretes das operações da FT.</p><p>Os campos e o fluxo de registro serão definidos antes da implantação do formulário.</p></div>
+      </div>`;
+    }
+
     function podeAcessarAfastamentosFt() {
       const perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
       return /^(?:GESTOR(?:_FT|_TEC(?:_FT)?|_TECNICO(?:_FT)?)?|ADM_GERAL|ADMINISTRADOR_GERAL|ACESSO_TOTAL|ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|AUX_ADM(?:_FT)?|AUXILIAR_ADM_FT|AUXILIAR_ADMINISTRATIVO|CMT_CIA(?:_FT)?|COMANDANTE_CIA(?:_FT)?|COMANDANTE_DE_CIA)$/.test(perfil);
@@ -13032,6 +13047,7 @@ function epMesclarResenhaFt(payload,auto){
         [painel, 'CONTROLE_FOLGAS','CONTROLE DE FOLGAS','Acompanhe dias trabalhados e saldos de folgas.'],
         [painel, 'ROTINAS_ADMINISTRATIVAS','ROTINAS ADMINISTRATIVAS','Acompanhe as tarefas e os prazos da administração.'],
         [podeAcessarCursosFt(), 'CURSOS_CIA_FT','CURSOS','Registre e acompanhe os cursos do efetivo.'],
+        [podeAcessarOperacoesCiaFt(), 'OPERACOES_CIA_FT','OPERAÇÕES','Planejamento e lembretes das operações da FT.'],
         [podeAcessarAfastamentosFt(), 'AFASTAMENTOS_CIA_FT','AFASTAMENTOS','LP, LTS, Conval, etc'],
         [podeConsultarArmarioCliente(), 'CONSULTAS_P4','CONSULTAS P/4','Localize armários e materiais do efetivo.'],
         [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.']
