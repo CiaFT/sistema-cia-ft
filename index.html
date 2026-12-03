@@ -12581,17 +12581,25 @@ function epMesclarResenhaFt(payload,auto){
       const br=iso=>iso?String(iso).split('-').reverse().join('/'):'';
       const esc=s=>typeof escapar==='function'?escapar(String(s??'')):String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const estilo=`<style>
-        .op-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:9px;overflow-x:auto;padding-bottom:8px}
-        .op-cal-day{min-height:150px;border:1px solid #cbd5e1;border-radius:12px;padding:10px;background:#fff}
-        .op-cal-day.op-hoje{border:2px solid #1769aa}.op-cal-date{font-weight:800;color:#243746;margin-bottom:8px}
-        .op-cal-op{background:#eaf3fb;border-left:4px solid #1680b9;border-radius:8px;padding:8px;margin:6px 0;font-size:.88rem}
-        .op-cal-deadline{background:#fff4d6;border-left-color:#d99000}.op-alerta{border:1px solid #d6a331;background:#fff8e5;padding:12px;border-radius:10px;margin-bottom:10px}
-        .op-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0}
-        .op-form-grid label,.op-form-wide{display:flex;flex-direction:column;gap:5px;font-weight:700;color:#43566b}
-        .op-form-grid input,.op-form-grid select,.op-form-wide input{min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 11px;background:#fff;color:#172b3d}
-        .op-span2{grid-column:span 2}.op-span3{grid-column:1/-1}.op-pels{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1px solid #d2dbe5;border-radius:10px;padding:12px}
-        .op-pels label{display:flex;flex-direction:row;align-items:center}.op-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
-        @media(max-width:760px){.op-form-grid{grid-template-columns:1fr}.op-span2,.op-span3{grid-column:auto}.op-cal-grid{grid-template-columns:repeat(7,155px)}}
+        .op-resenha-dia{cursor:default!important}
+        .op-resenha-dia:hover{box-shadow:none!important}
+        .op-resenha-badge{display:block;width:100%;box-sizing:border-box;border:1px solid #c7cdec;border-radius:7px;padding:4px 5px;background:#eaf1fb;color:#243d72;font-size:10px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+        .op-resenha-badge.prazo{background:#fff3d6;border-color:#e8c46a;color:#755311}
+        .op-resenha-badge.vazio{background:#e8edf0;border-color:#cbd5dc;color:#59666f;text-align:center}
+        .op-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .op-form-grid>label{display:grid;min-width:0;gap:5px;font-size:12px;font-weight:800;color:#43566b}
+        .op-form-grid input:not([type=checkbox]),.op-form-grid select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:7px 10px;border:1px solid #d4dbe0;border-radius:9px;font:inherit;background:#fff;color:#17202a}
+        .op-span2{grid-column:span 2}.op-span3{grid-column:1/-1}
+        .op-pels{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #d4dbe0;border-radius:10px;background:#f7f9fa;padding:8px 10px}
+        .op-pels label{display:inline-flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;padding:5px 8px;border:1px solid #d4dbe0;border-radius:8px;background:#fff;color:#26333b;white-space:nowrap}
+        .op-pels input[type=checkbox]{appearance:auto!important;display:inline-block!important;box-sizing:border-box!important;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;margin:0!important;padding:0!important;flex:0 0 16px!important;accent-color:#34434b}
+        .op-form-actions{display:flex;grid-column:1/-1;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px}
+        .op-form-help{grid-column:1/-1;margin:0;color:#64748b;font-size:12px}
+        .op-list{display:grid;gap:9px;margin-top:12px}.op-list-item{border:1px solid #d4dbe0;border-radius:12px;background:linear-gradient(155deg,#fff,#f1f4f6);padding:12px}
+        .op-list-item h3{margin:0 0 5px;font-size:14px}.op-list-item p{margin:3px 0;font-size:12px;color:#3b4850}
+        .op-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+        @media(max-width:760px){.op-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:480px){.op-form-grid{grid-template-columns:1fr}.op-span2,.op-span3{grid-column:auto}}
       </style>`;
       const alerta=(msg)=>{alerts.innerHTML=msg?`<div class="op-alerta">${msg}</div>`:''};
       const executar=async(acao,d={})=>rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:acao,p_dados:d});
@@ -12610,18 +12618,22 @@ function epMesclarResenhaFt(payload,auto){
         if(hojePrazos.length)avisos.push('<strong>Prazo limite para envio hoje:</strong> '+hojePrazos.map(o=>`${esc(o.nome)} — até ${esc(o.hora_limite)}`).join('; '));
         if(hojeOps.length)avisos.push('<strong>Operação hoje:</strong> '+hojeOps.map(o=>`${esc(o.nome)} — revista às ${esc(o.hora_apresentacao)}, ${esc(o.local_revista)}`).join('; '));
         alerta(avisos.join('<br>'));
-        let html=estilo+'<h2>Calendário de operações</h2><p>Os prazos e operações do dia aparecem em destaque para Aux Adm, Enc Adm e Gestor.</p><div class="op-cal-grid">';
-        for(let i=0;i<28;i++){
-          const dia=addDias(primeira,i), ocorr=lista.filter(o=>o.data===dia), prazos=lista.filter(o=>o.data_limite===dia);
-          const nomeDia=new Intl.DateTimeFormat('pt-BR',{weekday:'short',timeZone:'UTC'}).format(new Date(dia+'T12:00:00Z'));
-          html+=`<section class="op-cal-day ${dia===hoje?'op-hoje':''}"><div class="op-cal-date">${nomeDia} · ${br(dia)}</div>`;
-          prazos.forEach(o=>html+=`<div class="op-cal-op op-cal-deadline"><strong>Prazo P3 / órgão</strong><br>${esc(o.nome)}<br>Até ${esc(o.hora_limite)}</div>`);
-          ocorr.forEach(o=>html+=`<div class="op-cal-op"><strong>${esc(o.nome)}</strong>${o.os?`<br>OS ${esc(o.os)}`:''}<br>Apresentação ${esc(o.hora_apresentacao)}<br>${esc(o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM')} · ${esc((o.pelotoes||[]).join(', '))}<br>${esc(o.efetivo_empenhado)} policiais</div>`);
-          if(!ocorr.length&&!prazos.length)html+='<span style="color:#8793a0">Sem operação</span>';
-          html+='</section>';
-        }
-        html+='</div>';
-        if(lista.length)html+='<h2 style="margin-top:24px">Operações cadastradas</h2><div style="display:grid;gap:10px">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>`<article class="op-cal-op"><strong>${esc(br(o.data))} — ${esc(o.nome)}</strong>${o.os?` · OS ${esc(o.os)}`:''}<br>Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)} · prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)}<br>${esc((o.pelotoes||[]).join(', '))} · ${esc(o.modalidade)} · ${esc(o.equipes_tatico)} equipe(s) Tático / ${esc(o.equipes_rocam)} ROCAM · efetivo ${esc(o.efetivo_empenhado)}${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`).join('')+'</div>';
+        const nomes=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+        let html=estilo+'<div class="resenha-cal">'+Array.from({length:4},(_,semana)=>{
+          const grupo=Array.from({length:7},(_,i)=>addDias(primeira,semana*7+i));
+          return '<section class="resenha-cal-semana"><h3>'+(!semana?'Semana em andamento':'Semana '+(semana+1))+' · '+esc(br(grupo[0]))+' a '+esc(br(grupo[6]))+'</h3><div class="resenha-cal-dias">'+grupo.map(dia=>{
+            const i=new Date(dia+'T12:00:00Z').getUTCDay(), ocorr=lista.filter(o=>o.data===dia), prazos=lista.filter(o=>o.data_limite===dia);
+            const classes='resenha-cal-dia op-resenha-dia'+([0,5,6].includes(i)?' fim-semana':'');
+            let card='<div class="'+classes+'"><span class="data"><b>'+Number(dia.slice(8,10))+'</b><small>'+nomes[i]+'</small></span>';
+            if(ocorr.length)ocorr.forEach(o=>card+='<span class="op-resenha-badge">OPERAÇÃO · '+esc(o.nome)+'</span>');
+            if(prazos.length)prazos.forEach(o=>card+='<span class="op-resenha-badge prazo">PRAZO · '+esc(o.nome)+' · '+esc(o.hora_limite)+'</span>');
+            if(!ocorr.length&&!prazos.length)card+='<span class="op-resenha-badge vazio">SEM OPERAÇÃO</span>';
+            const pel=new Set(ocorr.flatMap(o=>o.pelotoes||[]));
+            card+='<span class="pel">'+esc(pel.size?Array.from(pel).join(' / '):'Sem efetivo convocado')+'</span></div>';
+            return card;
+          }).join('')+'</div></section>';
+        }).join('')+'</div>';
+        if(lista.length)html+='<h2 style="margin-top:22px">Operações cadastradas</h2><div class="op-list">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>`<article class="op-list-item"><h3>${esc(br(o.data))} — ${esc(o.nome)}</h3><p>${o.os?`OS ${esc(o.os)} · `:''}Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)}</p><p>Prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)} · ${esc((o.pelotoes||[]).join(', '))}</p><p>${esc(o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM')} · ${esc(o.equipes_tatico)} equipe(s) Tático / ${esc(o.equipes_rocam)} ROCAM · efetivo ${esc(o.efetivo_empenhado)}</p>${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`).join('')+'</div>';
         calendar.innerHTML=html;
         calendar.querySelectorAll('[data-op-editar]').forEach(b=>b.addEventListener('click',()=>abrirFormulario(lista.find(o=>o.id===b.dataset.opEditar))));
         calendar.querySelectorAll('[data-op-cancelar]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Cancelar esta operação? Ela será retirada da Resenha e do calendário ativo.'))return;try{await executar('cancelar',{id:b.dataset.opCancelar,revisao:Number(b.dataset.rev)});await atualizar();}catch(e){alerta(esc(e.message));}}));
@@ -12629,26 +12641,25 @@ function epMesclarResenhaFt(payload,auto){
       function abrirFormulario(reg={}){
         const isEdit=!!reg.id, serviceInit=reg.pel_servico||'';
         const dia=reg.data||isoHoje();
-        calendar.innerHTML=estilo+`<h2>${isEdit?'Editar operação':'Incluir nova operação'}</h2><p>Pelotão de serviço preenchido pela escala do dia. Gestor e Enc Adm podem acrescentar o outro Pelotão e a ADM.</p><form id="opFormFt">
-          <div class="op-form-grid">
+        calendar.innerHTML=estilo+`<h2>${isEdit?'Editar operação':'Incluir nova operação'}</h2><p>Pelotão de serviço preenchido pela escala do dia. Gestor e Enc Adm podem acrescentar o outro Pelotão e a ADM.</p><form id="opFormFt" class="op-form-grid">
             <label>Data da operação<input required type="date" name="data" value="${esc(dia)}"></label>
             <label class="op-span2">Nome da Operação<input required maxlength="160" name="nome" value="${esc(reg.nome||'')}"></label>
             <label>OS (quando houver)<input maxlength="100" name="os" value="${esc(reg.os||'')}"></label>
             <label>Horário de apresentação<input required type="time" name="hora_apresentacao" value="${esc(reg.hora_apresentacao||reg.inicio||'')}"></label>
-            <label class="op-span2">Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
+            <label>Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
             <label>Data limite para envio<input required type="date" name="data_limite" value="${esc(reg.data_limite||dia)}"></label>
             <label>Hora limite para envio<input required type="time" name="hora_limite" value="${esc(reg.hora_limite||'')}"></label>
-            <label>Força empenhada<select required name="modalidade"><option value="TATICO" ${reg.modalidade==='TATICO'?'selected':''}>Tático</option><option value="ROCAM" ${reg.modalidade==='ROCAM'?'selected':''}>ROCAM</option><option value="AMBOS" ${reg.modalidade==='AMBOS'?'selected':''}>Tático + ROCAM</option></select></label>
+            <label>Modalidades<select required name="modalidade"><option value="TATICO" ${reg.modalidade==='TATICO'?'selected':''}>Tático</option><option value="ROCAM" ${reg.modalidade==='ROCAM'?'selected':''}>ROCAM</option><option value="AMBOS" ${reg.modalidade==='AMBOS'?'selected':''}>Tático + ROCAM</option></select></label>
             <label id="opEquipesTaticoFt">Quantidade de equipes Tático<input type="number" min="0" max="20" name="equipes_tatico" value="${esc(reg.equipes_tatico||0)}"></label>
             <label id="opEquipesRocamFt">Quantidade de equipes ROCAM<input type="number" min="0" max="20" name="equipes_rocam" value="${esc(reg.equipes_rocam||0)}"></label>
             <label>Quantidade de efetivo empenhada<input required type="number" min="1" max="500" name="efetivo_empenhado" value="${esc(reg.efetivo_empenhado||'')}"></label>
-            <div class="op-form-wide op-span3"><span>Pelotões / efetivo envolvidos</span><div class="op-pels" id="opPelsFt">Consultando pelotão de serviço…</div></div>
-          </div><div class="op-actions"><button type="button" class="btn-page" id="opVoltarFt">VOLTAR AO CALENDÁRIO</button><button type="submit" class="btn-primary-soft">${isEdit?'SALVAR ALTERAÇÕES':'SALVAR OPERAÇÃO'}</button></div><p id="opFormMsgFt" role="status" aria-live="polite"></p>
+            <label class="op-span3">Pelotões / efetivo envolvidos<div class="op-pels" id="opPelsFt">Consultando pelotão de serviço…</div></label>
+          <div class="op-form-actions"><button type="button" class="btn-page" id="opVoltarFt">VOLTAR AO CALENDÁRIO</button><button type="submit" class="btn-primary-soft">${isEdit?'SALVAR ALTERAÇÕES':'SALVAR OPERAÇÃO'}</button></div><p class="op-form-help" id="opFormMsgFt" role="status" aria-live="polite"></p>
         </form>`;
         const form=calendar.querySelector('#opFormFt'), pels=calendar.querySelector('#opPelsFt'), msg=calendar.querySelector('#opFormMsgFt');
         let podeTodos=!!dados?.pode_selecionar_todos, currentService=serviceInit;
         const modal=form.elements.modalidade, t=form.elements.equipes_tatico.parentElement,r=form.elements.equipes_rocam.parentElement;
-        const setForca=()=>{t.hidden=modal.value==='ROCAM';r.hidden=modal.value==='TATICO';if(modal.value==='TATICO')form.elements.equipes_rocam.value=0;if(modal.value==='ROCAM')form.elements.equipes_tatico.value=0;};
+        const setForca=()=>{t.style.display=modal.value==='ROCAM'?'none':'';r.style.display=modal.value==='TATICO'?'none':'';if(modal.value==='TATICO')form.elements.equipes_rocam.value=0;if(modal.value==='ROCAM')form.elements.equipes_tatico.value=0;};
         modal.addEventListener('change',setForca);setForca();
         async function montarPels(date,selected){
           pels.textContent='Consultando pelotão de serviço…';
