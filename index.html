@@ -7342,11 +7342,40 @@ Banco de dados: Google Sheets.
       #appScreen .home-agenda-navegacao .btn-page { min-height:34px; padding:6px 11px; }
       #appScreen .home-agenda-semanal .resenha-cal-dias { grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
       #appScreen .home-agenda-semanal .resenha-cal-dia { min-height:78px; cursor:default; }
-      #appScreen .home-agenda-semanal .resenha-cal-dia:hover { box-shadow:none; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia { position:relative; cursor:pointer; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia.has-alert .data { padding-left:23px; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia:hover { box-shadow:0 4px 13px rgba(15,23,42,.14); }
       #appScreen .home-agenda-semanal .resenha-cal-dia.hoje { border:2px solid #8E1B1B; box-shadow:0 0 0 2px rgba(142,27,27,.1); }
       #appScreen .home-agenda-semanal .resenha-cal-dia .pel { text-align:left; }
       #appScreen .home-agenda-semanal .resenha-cal-dia.fim-semana .data { color:#8E1B1B; }
     }
+    .home-agenda-alerta { position:absolute; top:5px; left:6px; display:grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#a91c25; color:#fff; font-size:13px; font-weight:900; line-height:1; box-shadow:0 1px 4px rgba(0,0,0,.2); }
+    .home-agenda-dialog { box-sizing:border-box; width:min(760px,96vw); max-height:92vh; overflow:auto; padding:0; border:0; border-radius:18px; color:#17202a; box-shadow:0 24px 70px rgba(15,23,42,.35); }
+    .home-agenda-dialog::backdrop { background:rgba(15,23,42,.52); backdrop-filter:blur(2px); }
+    .home-agenda-dialog-card { padding:20px; background:linear-gradient(155deg,#fff,#f1f4f6); }
+    .home-agenda-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid #d4dbe0; }
+    .home-agenda-dialog-head h2 { margin:0; font-size:20px; }
+    .home-agenda-dialog-head p { margin:4px 0 0; color:#64748b; font-size:12px; }
+    .home-agenda-detail-section { display:grid; gap:9px; margin-top:15px; }
+    .home-agenda-detail-section h3 { margin:0; font-size:14px; }
+    .home-agenda-detail-card { padding:12px; border:1px solid #d4dbe0; border-radius:12px; background:#fff; }
+    .home-agenda-detail-card p { margin:4px 0; line-height:1.45; }
+    .home-agenda-deadline { border-left:4px solid #a91c25; }
+    .home-agenda-deadline.urgente { background:#fff5f5; }
+    .home-agenda-deadline-hora { font-weight:900; }
+    .home-agenda-deadline-hora.urgente { color:#a91c25; }
+    .home-agenda-lembrete { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:12px; }
+    .home-agenda-lembrete small { color:#64748b; }
+    .home-agenda-form { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:13px; border:1px solid #d4dbe0; border-radius:12px; background:#fff; }
+    .home-agenda-form label { display:grid; gap:5px; font-size:11px; font-weight:800; color:#475569; }
+    .home-agenda-form input,.home-agenda-form select,.home-agenda-form textarea { width:100%; box-sizing:border-box; min-height:40px; padding:8px 10px; border:1px solid #d4dbe0; border-radius:10px; background:#fff; font:inherit; color:#17202a; }
+    .home-agenda-form textarea { min-height:78px; resize:vertical; }
+    .home-agenda-form .span2 { grid-column:1/-1; }
+    .home-agenda-check { display:flex!important; grid-template-columns:auto 1fr; align-items:center; }
+    .home-agenda-check input { width:18px; min-height:18px; }
+    .home-agenda-form-actions { display:flex; justify-content:flex-end; gap:8px; }
+    .home-agenda-error { color:#991b1b; font-weight:800; }
+    @media(max-width:600px) { .home-agenda-dialog-card { padding:14px; } .home-agenda-form { grid-template-columns:1fr; } .home-agenda-form .span2 { grid-column:auto; } .home-agenda-lembrete { grid-template-columns:1fr; } }
     #appScreen .home-perfil-acoes { padding:0 18px 18px; }
     #appScreen .home-meus-dados {
       display:inline-flex; align-items:center; justify-content:center; gap:8px;
@@ -7910,6 +7939,81 @@ async function dsDetalharFt(id){
  }catch(e){if(h.isConnected)h.textContent=e.message;}
 }
 
+    let HOME_AGENDA_DIA_DATA_FT='';
+    let HOME_AGENDA_DIA_DADOS_FT=null;
+    let HOME_AGENDA_EDITAR_FT=null;
+    let HOME_AGENDA_DIA_SEQ_FT=0;
+
+    function homeAgendaRotuloVisibilidadeFt(valor){
+      return ({PRIVADO:'Privado',ADM:'ADM','1_PEL':'1º Pel','2_PEL':'2º Pel',ROCAM:'ROCAM (1º e 2º Pel)',TATICO:'Tático (1º e 2º Pel)',GERAL:'Geral',CMT_EQUIPE:'Cmt Equipe'})[valor]||valor;
+    }
+    function homeAgendaDataHoraPrazoFt(data,hora){
+      const partes=String(data||'').split('-');
+      if(partes.length!==3||!hora)return null;
+      const dataHora=new Date(partes[0]+'-'+partes[1]+'-'+partes[2]+'T'+hora+':00-03:00');
+      return Number.isFinite(dataHora.getTime())?dataHora:null;
+    }
+    function homeAgendaPrazoUrgenteFt(data,hora){
+      const limite=homeAgendaDataHoraPrazoFt(data,hora);
+      return !!limite&&limite.getTime()-Date.now()<=2*60*60*1000;
+    }
+    function homeAgendaCriarDialogFt(){
+      let dialog=document.getElementById('homeAgendaDiaDialogFt');
+      if(dialog)return dialog;
+      dialog=document.createElement('dialog');dialog.id='homeAgendaDiaDialogFt';dialog.className='home-agenda-dialog';
+      document.body.appendChild(dialog);
+      dialog.addEventListener('click',event=>{
+        if(event.target===dialog){dialog.close();return;}
+        const fechar=event.target.closest('[data-home-agenda-fechar]');if(fechar){dialog.close();return;}
+        const editar=event.target.closest('[data-home-agenda-editar]');if(editar){
+          const lembrete=(HOME_AGENDA_DIA_DADOS_FT?.lembretes||[]).find(x=>x.id===editar.dataset.homeAgendaEditar);
+          if(lembrete){HOME_AGENDA_EDITAR_FT=lembrete;homeAgendaRenderDiaFt(HOME_AGENDA_DIA_DATA_FT,HOME_AGENDA_DIA_DADOS_FT);}
+          return;
+        }
+        const excluir=event.target.closest('[data-home-agenda-excluir]');if(excluir)void homeAgendaExcluirLembreteFt(excluir.dataset.homeAgendaExcluir,Number(excluir.dataset.versao));
+        const cancelar=event.target.closest('[data-home-agenda-cancelar-edicao]');if(cancelar){HOME_AGENDA_EDITAR_FT=null;homeAgendaRenderDiaFt(HOME_AGENDA_DIA_DATA_FT,HOME_AGENDA_DIA_DADOS_FT);}
+      });
+      dialog.addEventListener('close',()=>{HOME_AGENDA_DIA_DATA_FT='';HOME_AGENDA_DIA_DADOS_FT=null;HOME_AGENDA_EDITAR_FT=null;});
+      return dialog;
+    }
+    function homeAgendaRenderDiaFt(data,dados,erro){
+      const dialog=homeAgendaCriarDialogFt(),dataBR=String(data||'').split('-').reverse().join('/');
+      if(erro){dialog.innerHTML='<div class="home-agenda-dialog-card"><div class="home-agenda-dialog-head"><div><h2>Agenda de '+escapar(dataBR)+'</h2><p>Detalhes e lembretes deste dia</p></div><button type="button" class="btn-page" data-home-agenda-fechar>FECHAR</button></div><p class="home-agenda-error">'+escapar(erro)+'</p></div>';return;}
+      dados=dados||{};HOME_AGENDA_DIA_DADOS_FT=dados;
+      const modalidade=m=>m==='AMBOS'?'Tático + ROCAM':m==='TATICO'?'Tático':m==='ROCAM'?'ROCAM':m||'—';
+      const operacoes=Array.isArray(dados.operacoes)?dados.operacoes:[],prazos=Array.isArray(dados.prazos)?dados.prazos:[],lembretes=Array.isArray(dados.lembretes)?dados.lembretes:[];
+      const blocoOperacoes=dados.pode_ver_operacoes&&operacoes.length?'<section class="home-agenda-detail-section"><h3>Operações do dia</h3>'+operacoes.map(o=>'<article class="home-agenda-detail-card"><strong>'+escapar(o.nome)+'</strong>'+(o.os?'<p>OS '+escapar(o.os)+'</p>':'')+'<p>Apresentação: '+escapar(o.hora_apresentacao||'—')+' · Revista: '+escapar(o.local_revista||'—')+'</p><p>Modalidades: '+escapar(modalidade(o.modalidade))+' · Equipes Tático: '+Number(o.equipes_tatico||0)+' · Equipes ROCAM: '+Number(o.equipes_rocam||0)+'</p><p>Efetivo empenhado: '+(o.efetivo_empenhado==null?'Não informado':Number(o.efetivo_empenhado))+' · Pelotões: '+escapar((o.pelotoes||[]).join(', ')||'—')+'</p></article>').join('')+'</section>':'';
+      const blocoPrazos=dados.pode_ver_operacoes&&prazos.length?'<section class="home-agenda-detail-section"><h3>Prazo para envio de informações</h3>'+prazos.map(o=>{const urgente=homeAgendaPrazoUrgenteFt(o.data_limite,o.hora_limite);return '<article class="home-agenda-detail-card home-agenda-deadline'+(urgente?' urgente':'')+'"><strong>'+escapar(o.nome)+'</strong>'+(o.os?'<p>OS '+escapar(o.os)+'</p>':'')+'<p>Prazo: '+escapar(String(o.data_limite||'').split('-').reverse().join('/'))+' às <span class="home-agenda-deadline-hora'+(urgente?' urgente':'')+'">'+escapar(o.hora_limite||'—')+'</span></p>'+(o.link_preenchimento?'<a class="btn-page" href="'+escaparAttr(o.link_preenchimento)+'" target="_blank" rel="noopener noreferrer">ABRIR PREENCHIMENTO</a>':'<p>Link de preenchimento não cadastrado.</p>')+'</article>';}).join('')+'</section>':'';
+      const opcoes=[['PRIVADO','Privado'],['ADM','ADM'],['1_PEL','1º Pel'],['2_PEL','2º Pel'],['ROCAM','ROCAM (1º e 2º Pel)'],['TATICO','Tático (1º e 2º Pel)'],['GERAL','Geral'],['CMT_EQUIPE','Cmt Equipe']];
+      const edit=HOME_AGENDA_EDITAR_FT,visibilidade=edit?.visibilidade||'PRIVADO';
+      const listaLembretes=lembretes.length?lembretes.map(l=>'<article class="home-agenda-detail-card home-agenda-lembrete"><div><strong>'+escapar(l.titulo)+'</strong>'+(l.horario?'<p>Horário: '+escapar(l.horario)+'</p>':'')+(l.descricao?'<p>'+escapar(l.descricao).replace(/\n/g,'<br>')+'</p>':'')+'<small>'+escapar(homeAgendaRotuloVisibilidadeFt(l.visibilidade))+(l.importante?' · prazo importante':'')+' · criado por '+escapar(l.autor||'')+'</small></div>'+(l.pode_editar?'<div class="home-agenda-lembrete-acoes"><button type="button" class="btn-page" data-home-agenda-editar="'+escaparAttr(l.id)+'">EDITAR</button><button type="button" class="btn-page" data-home-agenda-excluir="'+escaparAttr(l.id)+'" data-versao="'+Number(l.versao||0)+'">EXCLUIR</button></div>':'')+'</article>').join(''):'<div class="home-agenda-detail-card">Nenhum lembrete visível para você nesta data.</div>';
+      dialog.innerHTML='<div class="home-agenda-dialog-card"><div class="home-agenda-dialog-head"><div><h2>Agenda de '+escapar(dataBR)+'</h2><p>Operações, prazos e lembretes disponíveis para seu perfil</p></div><button type="button" class="btn-page" data-home-agenda-fechar>FECHAR</button></div>'+
+        (blocoOperacoes||blocoPrazos||(!dados.pode_ver_operacoes?'<p class="home-agenda-detail-card">Detalhes operacionais restritos aos perfis autorizados.</p>':'<p class="home-agenda-detail-card">Nenhuma operação ou prazo cadastrado para este dia.</p>'))+
+        '<section class="home-agenda-detail-section"><h3>Compromissos e lembretes</h3>'+listaLembretes+
+        '<form class="home-agenda-form" id="homeAgendaFormFt"><strong class="span2">'+(edit?'Editar lembrete':'Adicionar lembrete')+'</strong><label>Título<input name="titulo" maxlength="120" required value="'+escaparAttr(edit?.titulo||'')+'"></label><label>Horário (opcional)<input name="horario" type="time" value="'+escaparAttr(edit?.horario||'')+'"></label><label class="span2">Informações<textarea name="descricao" maxlength="2000" placeholder="Compromisso, orientação ou lembrete">'+escapar(edit?.descricao||'')+'</textarea></label><label>Visibilidade<select name="visibilidade">'+opcoes.map(o=>'<option value="'+o[0]+'" '+(visibilidade===o[0]?'selected':'')+'>'+o[1]+'</option>').join('')+'</select></label><label class="home-agenda-check"><input name="importante" type="checkbox" '+(edit?.importante?'checked':'')+'> Prazo importante — mostrar alerta no calendário</label><div class="home-agenda-form-actions span2"><button type="button" class="btn-page" data-home-agenda-cancelar-edicao '+(edit?'':'hidden')+'>CANCELAR EDIÇÃO</button><button type="submit" class="btn-primary-soft">'+(edit?'SALVAR ALTERAÇÕES':'SALVAR LEMBRETE')+'</button></div><p class="home-agenda-error span2" role="alert"></p></form></section></div>';
+      const form=dialog.querySelector('#homeAgendaFormFt');
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();const submit=form.querySelector('[type="submit"]'),msg=form.querySelector('[role="alert"]');submit.disabled=true;msg.textContent='Salvando…';
+        try{const d=new FormData(form);const payload={data,horario:d.get('horario')||'',titulo:String(d.get('titulo')||'').trim(),descricao:String(d.get('descricao')||'').trim(),visibilidade:d.get('visibilidade'),importante:form.elements.importante.checked};
+          if(edit){payload.id=edit.id;payload.versao=edit.versao;}
+          const retorno=await rpcPlanoFerias('ft_agenda_dia_v1',{p_acao:'salvar_lembrete',p_dados:payload});if(!retorno?.ok)throw new Error(retorno?.message||'Não foi possível salvar o lembrete.');
+          HOME_AGENDA_EDITAR_FT=null;await homeAgendaAbrirDiaFt(data,true);
+        }catch(e){msg.textContent=e.message||String(e);submit.disabled=false;}
+      });
+    }
+    async function homeAgendaAbrirDiaFt(data,dialogAberto){
+      const dialog=homeAgendaCriarDialogFt(),seq=++HOME_AGENDA_DIA_SEQ_FT;HOME_AGENDA_DIA_DATA_FT=data;
+      if(!dialogAberto){dialog.innerHTML='<div class="home-agenda-dialog-card"><div class="home-agenda-dialog-head"><h2>Agenda de '+escapar(String(data).split('-').reverse().join('/'))+'</h2><button type="button" class="btn-page" data-home-agenda-fechar>FECHAR</button></div><p>Carregando detalhes…</p></div>';dialog.showModal();}
+      try{const r=await rpcPlanoFerias('ft_agenda_dia_v1',{p_acao:'dia',p_dados:{data}});if(!dialog.open||seq!==HOME_AGENDA_DIA_SEQ_FT)return;homeAgendaRenderDiaFt(data,r);}
+      catch(e){if(dialog.open&&seq===HOME_AGENDA_DIA_SEQ_FT)homeAgendaRenderDiaFt(data,null,e.message||String(e));}
+    }
+    async function homeAgendaExcluirLembreteFt(id,versao){
+      const data=HOME_AGENDA_DIA_DATA_FT,seq=HOME_AGENDA_DIA_SEQ_FT;
+      if(!await confirmarToastFt('Excluir lembrete','Confirma a exclusão deste lembrete?'))return;
+      try{const r=await rpcPlanoFerias('ft_agenda_dia_v1',{p_acao:'excluir_lembrete',p_dados:{id,versao}});if(!r?.ok)throw new Error(r?.message||'Não foi possível excluir.');if(seq!==HOME_AGENDA_DIA_SEQ_FT)return;HOME_AGENDA_EDITAR_FT=null;await homeAgendaAbrirDiaFt(data,true);}
+      catch(e){if(seq===HOME_AGENDA_DIA_SEQ_FT)homeAgendaRenderDiaFt(data,null,e.message||String(e));}
+    }
+
     function homeIniciarAgendaSemanalFt() {
       const faixa=document.getElementById('homeAgendaSemanalFt');
       const diasBox=document.getElementById('homeAgendaDiasFt');
@@ -7918,30 +8022,35 @@ async function dsDetalharFt(id){
       let semanasDeslocadas=0,sequencia=0,hojeConhecido=homeDataHojeISOFt();
       const dataBR=iso=>String(iso||'').split('-').reverse().join('/');
       const deslocar=(iso,quantidade)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+quantidade);return d.toISOString().slice(0,10);};
+      diasBox.addEventListener('click',event=>{const tile=event.target.closest('[data-home-agenda-data]');if(tile)void homeAgendaAbrirDiaFt(tile.dataset.homeAgendaData);});
+      diasBox.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;const tile=event.target.closest('[data-home-agenda-data]');if(tile){event.preventDefault();void homeAgendaAbrirDiaFt(tile.dataset.homeAgendaData);}});
       const render=async()=>{
         const req=++sequencia,hoje=homeDataHojeISOFt(),inicio=deslocar(hoje,semanasDeslocadas*7);
-        periodo.textContent='Consultando escala de serviço…';diasBox.innerHTML='';
+        periodo.textContent='Consultando agenda…';diasBox.innerHTML='';
         try{
           const resposta=await chamarApi('dados_resenhas_enviadas',{login:APP.credenciais.login,senha:APP.credenciais.senha,agendaHome:'1',inicio},{semCache:true});
           if(!faixa.isConnected||req!==sequencia)return;
-          if(!resposta?.ok)throw new Error(resposta?.erro||'Não foi possível consultar a agenda de serviço.');
+          if(!resposta?.ok)throw new Error(resposta?.erro||'Não foi possível consultar a agenda semanal.');
           const itens=resposta.dados?.dias;
           if(!Array.isArray(itens)||itens.length!==7)throw new Error('A agenda semanal não retornou os sete dias.');
+          let resumoDias=[];
+          try{const resumo=await rpcPlanoFerias('ft_agenda_dia_v1',{p_acao:'semana',p_dados:{inicio}});resumoDias=Array.isArray(resumo?.dias)?resumo.dias:[];}catch(ignorado){}
+          if(!faixa.isConnected||req!==sequencia)return;
+          const alertas=new Set(resumoDias.filter(x=>x.alerta).map(x=>x.data));
           const nomes=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
           const fim=itens[6].data;
           periodo.textContent=(semanasDeslocadas===0?'A partir de hoje · ':'')+dataBR(inicio)+' a '+dataBR(fim);
           diasBox.innerHTML=itens.map(item=>{
-            const iso=String(item.data||''),idx=new Date(iso+'T12:00:00Z').getUTCDay();
-            const classes='resenha-cal-dia'+([0,5,6].includes(idx)?' fim-semana':'')+(iso===hoje?' hoje':'');
+            const iso=String(item.data||''),idx=new Date(iso+'T12:00:00Z').getUTCDay(),alerta=alertas.has(iso);
+            const classes='resenha-cal-dia'+([0,5,6].includes(idx)?' fim-semana':'')+(iso===hoje?' hoje':'')+(alerta?' has-alert':'');
             const rotuloPel=p=>String(p||'').replace('º PEL','º Pel');
-            const pelotoes=(item.pelotoes||[]).map(rotuloPel);
-            const pelsFechados=(item.pelsFechados||[]).map(rotuloPel);
-            const pel=pelotoes.join(' / ');
-            const rotulo=nomes[idx]+' '+dataBR(iso)+(pel?' · '+pel:'')+(item.operacao?' · Operação':'')+(pelsFechados.length?' · SEM SERVIÇO: '+pelsFechados.join(' / '):item.semServico?' · SEM SERVIÇO':'');
+            const pelotoes=(item.pelotoes||[]).map(rotuloPel),pelsFechados=(item.pelsFechados||[]).map(rotuloPel),pel=pelotoes.join(' / ');
+            const rotulo=nomes[idx]+' '+dataBR(iso)+(pel?' · '+pel:'')+(item.operacao?' · Operação':'')+(pelsFechados.length?' · SEM SERVIÇO: '+pelsFechados.join(' / '):item.semServico?' · SEM SERVIÇO':'')+(alerta?' · prazo importante':'');
             const badge=item.operacao?'<span class="resenha-cal-op-rotulo">'+(pelotoes.length>1?'OPERAÇÃO · DOIS PEL':'OPERAÇÃO')+'</span>':'';
             const servico=item.semServico?(pelsFechados.length?'':'<span class="resenha-cal-badge sem-servico">SEM SERVIÇO</span>'):'<span class="pel">'+escapar(pel||'')+'</span>';
             const fechamento=pelsFechados.length?'<span class="resenha-cal-badge sem-servico">SEM SERVIÇO · '+escapar(pelsFechados.join(' / '))+'</span>':'';
-            return '<div class="'+classes+'" aria-label="'+escaparAttr(rotulo)+'"><span class="data"><b>'+Number(iso.slice(8,10))+'</b><small>'+nomes[idx]+'</small></span>'+badge+servico+fechamento+'</div>';
+            const icone=alerta?'<span class="home-agenda-alerta" aria-label="Prazo ou lembrete importante" title="Prazo ou lembrete importante">!</span>':'';
+            return '<div class="'+classes+'" role="button" tabindex="0" data-home-agenda-data="'+escaparAttr(iso)+'" aria-label="'+escaparAttr(rotulo)+'">'+icone+'<span class="data"><b>'+Number(iso.slice(8,10))+'</b><small>'+nomes[idx]+'</small></span>'+badge+servico+fechamento+'</div>';
           }).join('');
         }catch(erro){
           if(!faixa.isConnected||req!==sequencia)return;
