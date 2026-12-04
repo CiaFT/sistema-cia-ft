@@ -12593,13 +12593,16 @@ function epMesclarResenhaFt(payload,auto){
       const estilo=`<style>
         .op-resenha-dia{cursor:default!important}
         .op-resenha-dia:hover{box-shadow:none!important}
+        .op-resenha-dia.fechado{background:#9CA3AF!important;border-color:#9CA3AF!important}
+        .op-resenha-dia.fechado .data,.op-resenha-dia.fechado .pel{color:#374151!important}
+        .op-resenha-dia.fechado .op-resenha-badge.vazio{background:#d1d5db;border-color:#9ca3af;color:#4b5563}
         .op-resenha-badge{display:block;width:100%;box-sizing:border-box;border:1px solid #76131a;border-radius:7px;padding:4px 5px;background:#a91c25;color:#fff;font-size:10px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
         .op-resenha-badge.prazo{background:#fff3d6;border-color:#e8c46a;color:#755311}
         .op-resenha-badge.vazio{background:#e8edf0;border-color:#cbd5dc;color:#59666f;text-align:center}
-        .op-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .op-form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
         .op-form-grid>label{display:grid;min-width:0;gap:5px;font-size:12px;font-weight:800;color:#43566b}
         .op-form-grid input:not([type=checkbox]),.op-form-grid select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:7px 10px;border:1px solid #d4dbe0;border-radius:9px;font:inherit;background:#fff;color:#17202a}
-        .op-span2{grid-column:span 2}.op-span3{grid-column:1/-1}
+        .op-span2{grid-column:span 2}.op-span3{grid-column:1/-1}.op-link-field{grid-column:span 2}.op-link-wrap{display:flex;gap:7px;min-width:0}.op-link-wrap input{flex:1 1 auto}.op-link-wrap button{flex:0 0 auto;min-height:42px;padding:7px 13px}
         .op-pels{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid #d4dbe0;border-radius:10px;background:#f7f9fa;padding:8px 10px}
         .op-pels label{display:inline-flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;padding:5px 8px;border:1px solid #d4dbe0;border-radius:8px;background:#fff;color:#26333b;white-space:nowrap}
         .op-pels input[type=checkbox]{appearance:auto!important;display:inline-block!important;box-sizing:border-box!important;width:16px!important;min-width:16px!important;max-width:16px!important;height:16px!important;min-height:16px!important;margin:0!important;padding:0!important;flex:0 0 16px!important;accent-color:#34434b}
@@ -12608,8 +12611,8 @@ function epMesclarResenhaFt(payload,auto){
         .op-list{display:grid;gap:9px;margin-top:12px}.op-list-item{border:1px solid #d4dbe0;border-radius:12px;background:linear-gradient(155deg,#fff,#f1f4f6);padding:12px}
         .op-list-item h3{margin:0 0 5px;font-size:14px}.op-list-item p{margin:3px 0;font-size:12px;color:#3b4850}
         .op-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
-        @media(max-width:760px){.op-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:480px){.op-form-grid{grid-template-columns:1fr}.op-span2,.op-span3{grid-column:auto}}
+        @media(max-width:900px){.op-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:480px){.op-form-grid{grid-template-columns:1fr}.op-span2,.op-span3,.op-link-field{grid-column:auto}.op-link-wrap{align-items:stretch}.op-link-wrap button{padding-left:9px;padding-right:9px}}
       </style>`;
       const alerta=(msg)=>{alerts.innerHTML=msg?`<div class="op-alerta">${msg}</div>`:''};
       const executar=async(acao,d={})=>rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:acao,p_dados:d});
@@ -12633,7 +12636,7 @@ function epMesclarResenhaFt(payload,auto){
           const grupo=Array.from({length:7},(_,i)=>addDias(primeira,semana*7+i));
           return '<section class="resenha-cal-semana"><h3>'+(!semana?'Semana em andamento':'Semana '+(semana+1))+' · '+esc(br(grupo[0]))+' a '+esc(br(grupo[6]))+'</h3><div class="resenha-cal-dias">'+grupo.map(dia=>{
             const i=new Date(dia+'T12:00:00Z').getUTCDay(), ocorr=lista.filter(o=>o.data===dia), prazos=lista.filter(o=>o.data_limite===dia);
-            const classes='resenha-cal-dia op-resenha-dia'+([0,5,6].includes(i)?' fim-semana':'');
+            const classes='resenha-cal-dia op-resenha-dia'+(dia<hoje?' fechado':'')+([0,5,6].includes(i)?' fim-semana':'');
             let card='<div class="'+classes+'"><span class="data"><b>'+Number(dia.slice(8,10))+'</b><small>'+nomes[i]+'</small></span>';
             if(ocorr.length)ocorr.forEach(o=>card+='<span class="op-resenha-badge">OPERAÇÃO · '+esc(o.nome)+'</span>');
             if(prazos.length)prazos.forEach(o=>card+='<span class="op-resenha-badge prazo">PRAZO · '+esc(o.nome)+' · '+esc(o.hora_limite)+'</span>');
@@ -12654,15 +12657,16 @@ function epMesclarResenhaFt(payload,auto){
         calendar.innerHTML=estilo+`<h2>${isEdit?'Editar operação':'Incluir nova operação'}</h2><p>Pelotão de serviço preenchido pela escala do dia. Gestor e Enc Adm podem acrescentar o outro Pelotão e a ADM.</p><form id="opFormFt" class="op-form-grid">
             <label>Data da operação<input required type="date" name="data" value="${esc(dia)}"></label>
             <label class="op-span2">Nome da Operação<input required maxlength="160" name="nome" value="${esc(reg.nome||'')}"></label>
+            <label>Modalidades<select required name="modalidade"><option value="TATICO" ${reg.modalidade==='TATICO'?'selected':''}>Tático</option><option value="ROCAM" ${reg.modalidade==='ROCAM'?'selected':''}>ROCAM</option><option value="AMBOS" ${reg.modalidade==='AMBOS'?'selected':''}>Tático + ROCAM</option></select></label>
             <label>OS (quando houver)<input maxlength="100" name="os" value="${esc(reg.os||'')}"></label>
             <label>Horário de apresentação<input required type="time" name="hora_apresentacao" value="${esc(reg.hora_apresentacao||reg.inicio||'')}"></label>
-            <label>Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
+            <label class="op-span2">Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
             <label>Data limite para envio<input required type="date" name="data_limite" value="${esc(reg.data_limite||dia)}"></label>
             <label>Hora limite para envio<input required type="time" name="hora_limite" value="${esc(reg.hora_limite||'')}"></label>
-            <label>Modalidades<select required name="modalidade"><option value="TATICO" ${reg.modalidade==='TATICO'?'selected':''}>Tático</option><option value="ROCAM" ${reg.modalidade==='ROCAM'?'selected':''}>ROCAM</option><option value="AMBOS" ${reg.modalidade==='AMBOS'?'selected':''}>Tático + ROCAM</option></select></label>
+            <label class="op-link-field">Link para preenchimento das equipes<div class="op-link-wrap"><input type="url" name="link_preenchimento" maxlength="1000" placeholder="https://..." value="${esc(reg.link_preenchimento||'')}"><button type="button" class="btn-page" id="opPreencherFt" ${reg.link_preenchimento?'':'disabled'}>PREENCHER</button></div></label>
             <label id="opEquipesTaticoFt">Quantidade de equipes Tático<input type="number" min="0" max="20" name="equipes_tatico" value="${esc(reg.equipes_tatico||0)}"></label>
             <label id="opEquipesRocamFt">Quantidade de equipes ROCAM<input type="number" min="0" max="20" name="equipes_rocam" value="${esc(reg.equipes_rocam||0)}"></label>
-            <label>Quantidade de efetivo empenhada<input required type="number" min="1" max="500" name="efetivo_empenhado" value="${esc(reg.efetivo_empenhado||'')}"></label>
+            <label>Quantidade de efetivo empenhada<input type="number" min="1" max="500" name="efetivo_empenhado" value="${esc(reg.efetivo_empenhado||'')}"></label>
             <label class="op-span3">Pelotões / efetivo envolvidos<div class="op-pels" id="opPelsFt">Consultando pelotão de serviço…</div></label>
           <div class="op-form-actions"><button type="button" class="btn-page" id="opVoltarFt">VOLTAR AO CALENDÁRIO</button><button type="submit" class="btn-primary-soft">${isEdit?'SALVAR ALTERAÇÕES':'SALVAR OPERAÇÃO'}</button></div><p class="op-form-help" id="opFormMsgFt" role="status" aria-live="polite"></p>
         </form>`;
@@ -12671,6 +12675,13 @@ function epMesclarResenhaFt(payload,auto){
         const modal=form.elements.modalidade, t=form.elements.equipes_tatico.parentElement,r=form.elements.equipes_rocam.parentElement;
         const setForca=()=>{t.style.display=modal.value==='ROCAM'?'none':'';r.style.display=modal.value==='TATICO'?'none':'';if(modal.value==='TATICO')form.elements.equipes_rocam.value=0;if(modal.value==='ROCAM')form.elements.equipes_tatico.value=0;};
         modal.addEventListener('change',setForca);setForca();
+        const linkInput=form.elements.link_preenchimento, preencherBtn=form.querySelector('#opPreencherFt');
+        linkInput.addEventListener('input',()=>{preencherBtn.disabled=!linkInput.value.trim();});
+        preencherBtn.addEventListener('click',()=>{
+          const link=linkInput.value.trim();
+          try{const url=new URL(link);if(!['http:','https:'].includes(url.protocol))throw new Error();window.open(url.href,'_blank','noopener,noreferrer');}
+          catch(_){msg.textContent='Informe um link válido iniciado por http:// ou https://.';linkInput.focus();}
+        });
         async function montarPels(date,selected){
           pels.textContent='Consultando pelotão de serviço…';
           try{
@@ -12685,7 +12696,7 @@ function epMesclarResenhaFt(payload,auto){
         form.addEventListener('submit',async ev=>{
           ev.preventDefault();const b=form.querySelector('[type=submit]');b.disabled=true;msg.textContent='Salvando operação…';
           const pelotoes=Array.from(form.querySelectorAll('[name=pelotoes]:checked')).map(x=>x.value);
-          const payload={id:reg.id||null,revisao:reg.revisao||null,data:form.elements.data.value,nome:form.elements.nome.value.trim(),os:form.elements.os.value.trim(),hora_apresentacao:form.elements.hora_apresentacao.value,local_revista:form.elements.local_revista.value.trim(),data_limite:form.elements.data_limite.value,hora_limite:form.elements.hora_limite.value,pelotoes,modalidade:modal.value,equipes_tatico:Number(form.elements.equipes_tatico.value||0),equipes_rocam:Number(form.elements.equipes_rocam.value||0),efetivo_empenhado:Number(form.elements.efetivo_empenhado.value)};
+          const payload={id:reg.id||null,revisao:reg.revisao||null,data:form.elements.data.value,nome:form.elements.nome.value.trim(),os:form.elements.os.value.trim(),hora_apresentacao:form.elements.hora_apresentacao.value,local_revista:form.elements.local_revista.value.trim(),data_limite:form.elements.data_limite.value,hora_limite:form.elements.hora_limite.value,link_preenchimento:form.elements.link_preenchimento.value.trim(),pelotoes,modalidade:modal.value,equipes_tatico:Number(form.elements.equipes_tatico.value||0),equipes_rocam:Number(form.elements.equipes_rocam.value||0),efetivo_empenhado:form.elements.efetivo_empenhado.value?Number(form.elements.efetivo_empenhado.value):null};
           try{await executar('salvar',payload);await atualizar();alerta('Operação salva. O calendário de Resenhas será atualizado com os Pelotões convocados.');}
           catch(e){msg.textContent=e.message;b.disabled=false;}
         });
