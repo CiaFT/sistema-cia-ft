@@ -20171,7 +20171,7 @@ function epMesclarResenhaFt(payload,auto){
 
     function acaoApiSomenteLeitura(action) {
       const acao = normalizarTexto(action || '').replace(/[^A-Z0-9]/g, '');
-      return acao === 'LOGIN' || acao === 'PING' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
+      return acao === 'LOGIN' || acao === 'PING' || acao === 'VERIFICARCONTROLEFOLGAS' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
     }
 
 
@@ -20236,8 +20236,33 @@ function epMesclarResenhaFt(payload,auto){
       return chamarApi(acao, pedido).then(function(resp) {
         if (!resp || !resp.ok) throw new Error(resp && resp.erro || 'A API nao confirmou o lancamento.');
         return resp;
-      }).catch(function(erroOriginal) {
+      }).catch(async function(erroOriginal) {
         const frequencia = acao === 'salvar_frequencia';
+        if (!frequencia && acao === 'salvar_controle_folgas') {
+          let ultima = null;
+          try {
+            for (let tentativa=0; tentativa<4; tentativa++) {
+              ultima = await chamarApi('verificar_controle_folgas', {
+                login: APP.credenciais.login, senha: APP.credenciais.senha,
+                competencia: pedido.competencia, re: pedido.re, dia: pedido.dia, valor: pedido.valor
+              }, {semCache:true});
+              if (!ultima || !ultima.ok || !ultima.dados) throw new Error('Conferencia indisponivel.');
+              if (!ultima.dados.processando) break;
+              await new Promise(resolve=>setTimeout(resolve, 900));
+            }
+            if (ultima && ultima.ok && ultima.dados && ultima.dados.confirmado) {
+              return {ok:true,dados:{re:pedido.re,dia:Number(pedido.dia),valor:pedido.valor,
+                folgas:ultima.dados.folgas,diasTrabalhados:ultima.dados.diasTrabalhados,
+                mensagem:'Lancamento confirmado no servidor apos falha de conexao.'}};
+            }
+            if (ultima && ultima.ok && ultima.dados && !ultima.dados.processando) throw erroOriginal;
+          } catch (erroConferencia) {
+            if (erroConferencia === erroOriginal) throw erroOriginal;
+          }
+          const pendente = new Error('Nao foi possivel confirmar se o lancamento foi gravado. Reabra a competencia antes de tentar novamente.');
+          pendente.naoConfirmado = true;
+          throw pendente;
+        }
         return chamarApi(frequencia ? 'dados_controle_frequencia' : 'dados_controle_folgas', {
           login: APP.credenciais.login, senha: APP.credenciais.senha,
           competencia: pedido.competencia
@@ -20252,21 +20277,15 @@ function epMesclarResenhaFt(payload,auto){
           const valorGravado = celula ? (celula.automatico ? '' : celula.valor) : String(lancamento.dias[indice] || '');
           if (valorGravado !== String(pedido.valor || '')) throw erroOriginal;
           if (frequencia) {
-            return { ok: true, dados: {
-              re: pedido.re, dia: Number(pedido.dia), valor: pedido.valor,
-              diarias: lancamento.diarias, diasTrabalhados: lancamento.diasTrabalhados,
-              auditoria: dados.auditoria, celulaFrequencia: celula,
-              mensagem: 'Lancamento confirmado no servidor apos falha de conexao.'
-            } };
+            return { ok: true, dados: {re:pedido.re,dia:Number(pedido.dia),valor:pedido.valor,
+              diarias:lancamento.diarias,diasTrabalhados:lancamento.diasTrabalhados,auditoria:dados.auditoria,celulaFrequencia:celula,
+              mensagem:'Lancamento confirmado no servidor apos falha de conexao.'} };
           }
           const saldo = dados.saldos && dados.saldos[re];
           if (!saldo) throw new Error('Saldo nao retornou na conferencia.');
-          return { ok: true, dados: {
-            re: pedido.re, dia: Number(pedido.dia), valor: pedido.valor,
-            folgas: saldo.folgas, diasTrabalhados: saldo.diasTrabalhados,
-            creditosDisponiveis: saldo.creditosDisponiveis,
-            mensagem: 'Lancamento confirmado no servidor apos falha de conexao.'
-          } };
+          return { ok: true, dados: {re:pedido.re,dia:Number(pedido.dia),valor:pedido.valor,folgas:saldo.folgas,
+            diasTrabalhados:saldo.diasTrabalhados,creditosDisponiveis:saldo.creditosDisponiveis,
+            mensagem:'Lancamento confirmado no servidor apos falha de conexao.'} };
         }).catch(function(erroConferencia) {
           if (erroConferencia === erroOriginal) throw erroOriginal;
           const pendente = new Error('Nao foi possivel conferir se o lancamento foi gravado.');
