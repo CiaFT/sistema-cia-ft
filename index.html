@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.4.7 — OCORRÊNCIAS E FOLGAS FLAGRANTES
+SISTEMA CIA FT — PORTAL GITHUB V1.4.8 — AGENDA SEMANAL NA HOME
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.4.7 — SINCRONIZAÇÃO DE FÉRIAS E AFASTAMENTOS (R1)
+VERSÃO V1.4.8 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão fixada em V1.4.7: alterar somente por determinação expressa do responsável.
+- Versão atualizada para V1.4.8 por determinação expressa do responsável.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -53,7 +53,7 @@ Banco de dados: Google Sheets.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="cia-ft-build" content="FT-V138-20261006-GRAVACAO-CONFIAVEL-R7">
-  <title>Portal Força Tática • V1.4.7</title>
+  <title>Portal Força Tática • V1.4.8</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7332,6 +7332,21 @@ Banco de dados: Google Sheets.
       }
       #appScreen .rotinas-menu-grid > .menu-card:last-child:nth-child(odd) { min-height:86px; align-items:center; }
     }
+    #appScreen .home-agenda-semanal { display:none; }
+    @media (min-width:981px) {
+      #appScreen .home-agenda-semanal { display:block; margin:0 0 18px; padding:14px 16px; border:1px solid #d4dbe0; border-radius:18px; background:linear-gradient(155deg,#fff,#f1f4f6); box-shadow:0 8px 24px rgba(15,23,42,.08); }
+      #appScreen .home-agenda-topo { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+      #appScreen .home-agenda-topo h2 { margin:0; color:#17202a; font-size:15px; }
+      #appScreen .home-agenda-topo p { margin:3px 0 0; color:#64748b; font-size:11px; }
+      #appScreen .home-agenda-navegacao { display:flex; align-items:center; gap:7px; }
+      #appScreen .home-agenda-navegacao .btn-page { min-height:34px; padding:6px 11px; }
+      #appScreen .home-agenda-semanal .resenha-cal-dias { grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia { min-height:78px; cursor:default; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia:hover { box-shadow:none; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia.hoje { border:2px solid #8E1B1B; box-shadow:0 0 0 2px rgba(142,27,27,.1); }
+      #appScreen .home-agenda-semanal .resenha-cal-dia .pel { text-align:left; }
+      #appScreen .home-agenda-semanal .resenha-cal-dia.fim-semana .data { color:#8E1B1B; }
+    }
     #appScreen .home-perfil-acoes { padding:0 18px 18px; }
     #appScreen .home-meus-dados {
       display:inline-flex; align-items:center; justify-content:center; gap:8px;
@@ -7513,7 +7528,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.4.7
+          Portal Força Tática • V1.4.8
         </div>
       </main>
 
@@ -7895,6 +7910,52 @@ async function dsDetalharFt(id){
  }catch(e){if(h.isConnected)h.textContent=e.message;}
 }
 
+    function homeIniciarAgendaSemanalFt() {
+      const faixa=document.getElementById('homeAgendaSemanalFt');
+      const diasBox=document.getElementById('homeAgendaDiasFt');
+      const periodo=document.getElementById('homeAgendaPeriodoFt');
+      if(!faixa||!diasBox||!periodo)return;
+      let semanasDeslocadas=0,sequencia=0,hojeConhecido=homeDataHojeISOFt();
+      const dataBR=iso=>String(iso||'').split('-').reverse().join('/');
+      const deslocar=(iso,quantidade)=>{const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+quantidade);return d.toISOString().slice(0,10);};
+      const render=async()=>{
+        const req=++sequencia,hoje=homeDataHojeISOFt(),inicio=deslocar(hoje,semanasDeslocadas*7);
+        periodo.textContent='Consultando escala de serviço…';diasBox.innerHTML='';
+        try{
+          const resultado=await rpcPlanoFerias('ft_pel_servico_semana_v1',{p_inicio:inicio});
+          if(!faixa.isConnected||req!==sequencia)return;
+          if(!Array.isArray(resultado?.dias)||resultado.dias.length!==7)throw new Error('A agenda semanal não retornou os sete dias.');
+          const nomes=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+          const fim=resultado.dias[6].data;
+          periodo.textContent=(semanasDeslocadas===0?'A partir de hoje · ':'')+dataBR(inicio)+' a '+dataBR(fim);
+          diasBox.innerHTML=resultado.dias.map(item=>{
+            const iso=String(item.data||''),idx=new Date(iso+'T12:00:00Z').getUTCDay();
+            const classes='resenha-cal-dia'+([0,5,6].includes(idx)?' fim-semana':'')+(iso===hoje?' hoje':'');
+            const pel=String(item.pel||'').replace('º PEL','º Pel');
+            return '<div class="'+classes+'" aria-label="'+escaparAttr(nomes[idx]+' '+dataBR(iso)+' · '+pel+' de serviço')+'"><span class="data"><b>'+Number(iso.slice(8,10))+'</b><small>'+nomes[idx]+'</small></span><span class="pel">'+escapar(pel+' de serviço')+'</span></div>';
+          }).join('');
+        }catch(erro){
+          if(!faixa.isConnected||req!==sequencia)return;
+          periodo.textContent='Não foi possível carregar a escala de serviço.';
+          diasBox.innerHTML='<div class="resenha-alerta" style="grid-column:1/-1">'+escapar(erro.message||String(erro))+' <button type="button" class="btn-page" id="homeAgendaRepetirFt">TENTAR NOVAMENTE</button></div>';
+          diasBox.querySelector('#homeAgendaRepetirFt')?.addEventListener('click',render);
+        }
+      };
+      document.getElementById('homeAgendaAnteriorFt')?.addEventListener('click',()=>{semanasDeslocadas--;render();});
+      document.getElementById('homeAgendaProximaFt')?.addEventListener('click',()=>{semanasDeslocadas++;render();});
+      document.getElementById('homeAgendaHojeFt')?.addEventListener('click',()=>{semanasDeslocadas=0;render();});
+      render();
+      const vigiarMeiaNoite=setInterval(()=>{
+        if(!faixa.isConnected){clearInterval(vigiarMeiaNoite);return;}
+        const hoje=homeDataHojeISOFt();
+        if(hoje!==hojeConhecido){hojeConhecido=hoje;semanasDeslocadas=0;render();}
+      },30000);
+    }
+
+    function homeDataHojeISOFt(){
+      return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
+    }
+
     function abrirHome() {
       window.scrollTo(0, 0);
       const u = APP.usuario;
@@ -7924,7 +7985,15 @@ async function dsDetalharFt(id){
             </div>
           </div>
         </div>
+        <section class="home-agenda-semanal" id="homeAgendaSemanalFt" aria-label="Agenda semanal">
+          <div class="home-agenda-topo">
+            <div><h2>Agenda da semana</h2><p id="homeAgendaPeriodoFt">Carregando dias de serviço…</p></div>
+            <div class="home-agenda-navegacao"><button type="button" class="btn-page" id="homeAgendaAnteriorFt" aria-label="Semana anterior">‹ ANTERIOR</button><button type="button" class="btn-page" id="homeAgendaHojeFt">HOJE</button><button type="button" class="btn-page" id="homeAgendaProximaFt">PRÓXIMA ›</button></div>
+          </div>
+          <div class="resenha-cal-dias" id="homeAgendaDiasFt" aria-live="polite"></div>
+        </section>
       `;
+      homeIniciarAgendaSemanalFt();
       // Primeiro pinta a página; as consultas auxiliares começam depois que
       // o navegador teve oportunidade de exibir o menu e o card do usuário.
       setTimeout(function(){ if(APP.usuario===u) aplicarFotosSupabaseNosCards(); }, 250);
