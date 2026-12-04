@@ -7922,17 +7922,26 @@ async function dsDetalharFt(id){
         const req=++sequencia,hoje=homeDataHojeISOFt(),inicio=deslocar(hoje,semanasDeslocadas*7);
         periodo.textContent='Consultando escala de serviço…';diasBox.innerHTML='';
         try{
-          const resultado=await rpcPlanoFerias('ft_pel_servico_semana_v1',{p_inicio:inicio});
+          const resposta=await chamarApi('dados_resenhas_enviadas',{login:APP.credenciais.login,senha:APP.credenciais.senha,agendaHome:'1',inicio},{semCache:true});
           if(!faixa.isConnected||req!==sequencia)return;
-          if(!Array.isArray(resultado?.dias)||resultado.dias.length!==7)throw new Error('A agenda semanal não retornou os sete dias.');
+          if(!resposta?.ok)throw new Error(resposta?.erro||'Não foi possível consultar a agenda de serviço.');
+          const itens=resposta.dados?.dias;
+          if(!Array.isArray(itens)||itens.length!==7)throw new Error('A agenda semanal não retornou os sete dias.');
           const nomes=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
-          const fim=resultado.dias[6].data;
+          const fim=itens[6].data;
           periodo.textContent=(semanasDeslocadas===0?'A partir de hoje · ':'')+dataBR(inicio)+' a '+dataBR(fim);
-          diasBox.innerHTML=resultado.dias.map(item=>{
+          diasBox.innerHTML=itens.map(item=>{
             const iso=String(item.data||''),idx=new Date(iso+'T12:00:00Z').getUTCDay();
             const classes='resenha-cal-dia'+([0,5,6].includes(idx)?' fim-semana':'')+(iso===hoje?' hoje':'');
-            const pel=String(item.pel||'').replace('º PEL','º Pel');
-            return '<div class="'+classes+'" aria-label="'+escaparAttr(nomes[idx]+' '+dataBR(iso)+' · '+pel+' de serviço')+'"><span class="data"><b>'+Number(iso.slice(8,10))+'</b><small>'+nomes[idx]+'</small></span><span class="pel">'+escapar(pel+' de serviço')+'</span></div>';
+            const rotuloPel=p=>String(p||'').replace('º PEL','º Pel');
+            const pelotoes=(item.pelotoes||[]).map(rotuloPel);
+            const pelsFechados=(item.pelsFechados||[]).map(rotuloPel);
+            const pel=pelotoes.join(' / ');
+            const rotulo=nomes[idx]+' '+dataBR(iso)+(pel?' · '+pel:'')+(item.operacao?' · Operação':'')+(pelsFechados.length?' · SEM SERVIÇO: '+pelsFechados.join(' / '):item.semServico?' · SEM SERVIÇO':'');
+            const badge=item.operacao?'<span class="resenha-cal-op-rotulo">'+(pelotoes.length>1?'OPERAÇÃO · DOIS PEL':'OPERAÇÃO')+'</span>':'';
+            const servico=item.semServico?(pelsFechados.length?'':'<span class="resenha-cal-badge sem-servico">SEM SERVIÇO</span>'):'<span class="pel">'+escapar(pel||'')+'</span>';
+            const fechamento=pelsFechados.length?'<span class="resenha-cal-badge sem-servico">SEM SERVIÇO · '+escapar(pelsFechados.join(' / '))+'</span>':'';
+            return '<div class="'+classes+'" aria-label="'+escaparAttr(rotulo)+'"><span class="data"><b>'+Number(iso.slice(8,10))+'</b><small>'+nomes[idx]+'</small></span>'+badge+servico+fechamento+'</div>';
           }).join('');
         }catch(erro){
           if(!faixa.isConnected||req!==sequencia)return;
