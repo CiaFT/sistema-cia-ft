@@ -8815,7 +8815,7 @@ async function epPreviaResenhaFt(){
  try{
   const r=await epBuscarResenhaFt(pel,data);if(!atual())return;
   const afastamentosNaoFerias=r.afastamentos.filter(x=>normalizarTexto(x.tipo||'')!=='FERIAS'&&normalizarTexto(x.rotulo||'')!=='FERIAS');
-  afastamentosBox.innerHTML=afastamentosNaoFerias.length?'<ul>'+afastamentosNaoFerias.map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(x.rotulo)+'</li>').join('')+'</ul>':'Nenhum afastamento registrado para este pelotão e data.';
+  afastamentosBox.innerHTML=afastamentosNaoFerias.length?'<ul>'+afastamentosNaoFerias.map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(x.rotulo)+(normalizarTexto(x.tipo)==='OUTROS'&&x.detalhe?' — '+dsEscFt(x.detalhe):'')+'</li>').join('')+'</ul>':'Nenhum afastamento registrado para este pelotão e data.';
   const linhasFolga=(r.itens||[]).map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(epTiposFt[x.tipo])+'</li>')
    .concat((r.bloqueiosEquipe||[]).map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(epTiposFt[x.tipo]||'Folga')+' pendente — policial bloqueado para compor equipe até decisão do pedido</li>'));
   folgas.innerHTML=(r.semDS?'<p>DS automática indisponível. Confira e lance manualmente, se necessário.</p>':'')+
@@ -8929,7 +8929,7 @@ function afastamentosMesclarResenhaFt(payload,afastamentos){
  const existentes=new Map();
  for(const g of grupos.values()){
   const re=epChaveReFt(g.POLICIAL?.valorTecnico||g.POLICIAL?.valor);
-  if(re&&g['TIPO DE AFASTAMENTO'])existentes.set(re,g['TIPO DE AFASTAMENTO']);
+  if(re&&g['TIPO DE AFASTAMENTO'])existentes.set(re,{...g['TIPO DE AFASTAMENTO'],grupo:String(Array.from(grupos.entries()).find(([,x])=>x===g)?.[0]||'')});
  }
  let n=Math.max(0,...Array.from(grupos.keys()).map(Number).filter(Number.isFinite));
  for(const a of afastamentos||[]){
@@ -8941,12 +8941,22 @@ function afastamentosMesclarResenhaFt(payload,afastamentos){
    const t=existentes.get(re),atualCodigo=normalizarTexto(t.valorTecnico||''),atualRotulo=normalizarTexto(t.valor||'');
    if(atualCodigo!==normalizarTexto(codigo)&&atualRotulo!==normalizarTexto(rotulo))
     throw Error(a.nome+' já possui outro afastamento lançado nesta resenha. Confira antes de enviar.');
+   if(codigo==='OUTROS'&&String(a.detalhe||'').trim()){
+    const grupoExistente=grupos.get(String(t.grupo||''));
+    const jaTemObservacao=itens.some(i=>i.tipo==='AFASTAMENTO'&&String(i.grupo)===String(t.grupo||'')&&normalizarTexto(i.campo)==='OBSERVACAO');
+    if(grupoExistente&&!jaTemObservacao)itens.push({tipo:'AFASTAMENTO',grupo:String(t.grupo),campo:'Observação',valor:String(a.detalhe).trim(),valorTecnico:String(a.detalhe).trim(),origemAfastamentoAuto:true});
+   }
    continue;
   }
   n++;
   itens.push(
    {tipo:'AFASTAMENTO',grupo:String(n),campo:'Policial',valor:a.nome,valorTecnico:a.re,origemAfastamentoAuto:true},
    {tipo:'AFASTAMENTO',grupo:String(n),campo:'Tipo de afastamento',valor:rotulo,valorTecnico:codigo,origemAfastamentoAuto:true}
+  );
+  // Para OUTROS, a observação administrativa identifica a natureza do afastamento
+  // (ex.: núpcias, paternidade ou luto). Outros tipos não expõem observações.
+  if(codigo==='OUTROS'&&String(a.detalhe||'').trim()) itens.push(
+   {tipo:'AFASTAMENTO',grupo:String(n),campo:'Observação',valor:String(a.detalhe).trim(),valorTecnico:String(a.detalhe).trim(),origemAfastamentoAuto:true}
   );
   existentes.set(re,{valor:rotulo,valorTecnico:codigo});
  }
@@ -12633,7 +12643,7 @@ function epMesclarResenhaFt(payload,auto){
             return card;
           }).join('')+'</div></section>';
         }).join('')+'</div>';
-        if(lista.length)html+='<h2 style="margin-top:22px">Operações cadastradas</h2><div class="op-list">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>`<article class="op-list-item"><h3>${esc(br(o.data))} — ${esc(o.nome)}</h3><p>${o.os?`OS ${esc(o.os)} · `:''}Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)}</p><p>Prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)} · ${esc((o.pelotoes||[]).join(', '))}</p><p>${esc(o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM')} · ${esc(o.equipes_tatico)} equipe(s) Tático / ${esc(o.equipes_rocam)} ROCAM · efetivo ${esc(o.efetivo_empenhado)}</p>${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`).join('')+'</div>';
+        if(lista.length)html+='<h2 style="margin-top:22px">Operações cadastradas</h2><div class="op-list">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>{const mod=o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM';const equipes=o.modalidade==='AMBOS'?`Equipes Tático: ${esc(o.equipes_tatico)} · Equipes ROCAM: ${esc(o.equipes_rocam)}`:`Equipes: ${esc(o.modalidade==='TATICO'?o.equipes_tatico:o.equipes_rocam)}`;return `<article class="op-list-item"><h3>${esc(br(o.data))} — ${esc(o.nome)}</h3><p>${o.os?`OS ${esc(o.os)} · `:''}Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)}</p><p>Prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)} · ${esc((o.pelotoes||[]).join(', '))}</p><p>Modalidade(s): ${esc(mod)} · ${equipes}</p>${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`}).join('')+'</div>';
         calendar.innerHTML=html;
         calendar.querySelectorAll('[data-op-editar]').forEach(b=>b.addEventListener('click',()=>abrirFormulario(lista.find(o=>o.id===b.dataset.opEditar))));
         calendar.querySelectorAll('[data-op-cancelar]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Cancelar esta operação? Ela será retirada da Resenha e do calendário ativo.'))return;try{await executar('cancelar',{id:b.dataset.opCancelar,revisao:Number(b.dataset.rev)});await atualizar();}catch(e){alerta(esc(e.message));}}));
@@ -12752,9 +12762,9 @@ function epMesclarResenhaFt(payload,auto){
       }
 
       function montarLista() {
-        const registros=dados?.afastamentos||[];
-        lista.innerHTML='<h2>Afastamentos registrados</h2>';
-        if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento registrado.</p>');return;}
+        const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&x.situacao==='Em andamento');
+        lista.innerHTML='<h2>Afastamentos em andamento</h2>';
+        if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento em andamento.</p>');return;}
         lista.insertAdjacentHTML('beforeend','<div class="eap-tabela-wrap"><table class="eap-tabela"><thead><tr><th>POLICIAL</th><th>TIPO</th><th>PERÍODO</th><th>SITUAÇÃO</th><th>OBSERVAÇÕES</th><th>AÇÕES</th></tr></thead><tbody>'+registros.map((x,i)=>
           '<tr><td><strong>'+escapar([x.posto,x.re,x.nome].filter(Boolean).join(' · '))+'</strong></td><td>'+escapar(x.rotulo)+'</td><td>'+escapar(dataBR(x.inicio)+' a '+dataBR(x.termino))+'</td><td>'+escapar(x.situacao)+'</td><td>'+escapar(x.observacoes||'—')+'</td><td>'+(x.cancelado?'—':'<button type="button" class="btn-page" data-editar="'+i+'">EDITAR</button> <button type="button" class="btn-page" data-cancelar="'+i+'">CANCELAR</button>')+'</td></tr>'
         ).join('')+'</tbody></table></div>');
@@ -15357,9 +15367,12 @@ function epMesclarResenhaFt(payload,auto){
           const avisos=[];
           if(dia.atrasada)avisos.push('O prazo já passou. Você ainda pode enviar a resenha pendente.');
           const op=dia.operacao?.pelotoes?.includes(plano.pel)?dia.operacao:null;
-          const horario=op?'Das '+op.inicio+' às '+op.fim+(op.fim<op.inicio?' (dia seguinte)':''):'';
-          if(op)avisos.push('Operação: '+op.nome+'. Confira o horário programado antes de enviar.');
-          await montarEdicaoOverlayResenhaFt_(overlay,null,dia.data,plano.pel,avisos,horario);
+          const modalidade=normalizarTexto(op?.modalidade||'');
+          const equipes=modalidade==='ROCAM'?'Equipes ROCAM':modalidade==='TATICO'||modalidade==='TÁTICO'?'Equipes de Tático':modalidade==='AMBOS'?'Equipes de Tático + ROCAM':'Equipes de Tático + ROCAM';
+          if(op)avisos.push('Operação: '+op.nome+'. '+equipes+'.');
+          // O campo da escala conserva o padrão das 00:00h às 00:00h;
+          // a apresentação da operação é apenas informativa e não é o turno da escala.
+          await montarEdicaoOverlayResenhaFt_(overlay,null,dia.data,plano.pel,avisos,'');
         }catch(e){if(ativo())corpo.innerHTML=comControles('<p>'+escapar(e.message || String(e))+'</p>');}
       };
       if(planos.length===1){void abrir(planos[0]);return;}
