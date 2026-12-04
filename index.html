@@ -13991,7 +13991,7 @@ function epMesclarResenhaFt(payload,auto){
           <div><strong>MANTÊM O CICLO</strong>Campo vazio, FOL, ADM, FF, FM, FC, FER, LP e EAP não somam e não zeram os dias. FC baixa 1 crédito do saldo compensatório.</div>
           <div><strong>ZERAM O CICLO</strong>DS, CM, LTS, LSV, CEP e OUT zeram os dias, sem eliminar folgas adquiridas.</div>
         </div>
-        <div class="freq-note">Os lançamentos são salvos individualmente. FOLGAS mostra o saldo disponível e DIAS TRAB. mostra o progresso atual do ciclo, de 0 a 13.</div>
+        <div class="freq-note">Os lançamentos manuais são salvos individualmente. Afastamentos cadastrados são preenchidos automaticamente e não podem ser alterados nesta tabela. FOLGAS mostra o saldo disponível e DIAS TRAB. mostra o progresso atual do ciclo, de 0 a 13.</div>
         <section class="folgas-audit-panel" id="auditoriaFolgas">
           <h2 style="margin:0;color:#17202a;font-size:16px">AUDITORIA INDIVIDUAL DE FOLGAS</h2>
           <p class="freq-note">A auditoria reconstrói o saldo sem alterar lançamentos. Veja separadamente os dias de Escala Ordinária (EO), as folgas mensais geradas e as fruídas.</p>
@@ -14196,7 +14196,7 @@ function epMesclarResenhaFt(payload,auto){
       ['1º PEL', '2º PEL', 'ADM'].forEach(function(grupo) {
         const lista = efetivo.filter(function(pm) { return pm.pelotao === grupo; }).slice().sort(ordenarConsultaEfetivoHierarquiaReal);
         if (!lista.length) return;
-        corpo += '<tr class="freq-group"><td colspan="' + (quantidadeDias + 3) + '">' + escapar(grupo) + (grupo === 'ADM' ? ' — SOMENTE CONSULTA · SALDOS PRESERVADOS' : '') + '</td></tr>';
+        corpo += '<tr class="freq-group"><td colspan="' + (quantidadeDias + 3) + '">' + escapar(grupo) + (grupo === 'ADM' ? ' — SOMENTE CONSULTA · AFASTAMENTOS AUTOMÁTICOS' : '') + '</td></tr>';
         lista.forEach(function(pm) {
           const chave = normalizarReClienteFrequencia(pm.re);
           const reg = lancamentos[chave] || { dias: [] };
@@ -14207,13 +14207,16 @@ function epMesclarResenhaFt(payload,auto){
               const dia = inicioDia + indice;
               const dataISO = d.competencia + '-' + String(dia).padStart(2, '0');
               const anteriorImplantacao = dataISO < String(d.implantacaoISO || '2026-08-12');
-              const atual = String((reg.dias || [])[dia - 1] || '');
+              const auto = (d.automaticos || {})[chave + '|' + dataISO] || null;
+              const atual = String(auto && auto.codigo || (reg.dias || [])[dia - 1] || '');
               const classes = classesCelulaControleFolgas(atual, true);
-              const bloqueado = !podeEditar || anteriorImplantacao;
+              const bloqueado = !podeEditar || anteriorImplantacao || !!auto;
+              const descricaoAuto = auto ? 'Preenchimento automático — ' + String(auto.origem || 'afastamento cadastrado') : '';
               if (grupo === 'ADM') {
-                return '<td class="freq-day" style="background:#fff"></td>';
+                if (!auto) return '<td class="freq-day" style="background:#fff"></td>';
+                return '<td class="freq-day"><div class="freq-select-wrap ' + classes + ' freq-bloqueado freq-paf-auto" title="' + escaparAttr(descricaoAuto) + '"><span class="freq-select-display" aria-label="' + escaparAttr(atual + ' — ' + descricaoAuto) + '">' + escapar(atual) + '</span></div></td>';
               }
-              return '<td class="freq-day ' + (anteriorImplantacao ? 'folga-dia-inativo' : '') + '"><div class="freq-select-wrap ' + classes + (bloqueado ? ' freq-bloqueado' : '') + '"><span class="freq-select-display" aria-hidden="true">' + escapar(atual) + '</span><select class="freq-native-select ' + classes + '" aria-label="Dia ' + dia + ' de ' + escapar(pm.nomeGuerra || '') + '" data-grupo="' + escaparAttr(grupo) + '" data-re="' + escaparAttr(pm.re || '') + '" data-dia="' + dia + '" data-valor-anterior="' + escaparAttr(atual) + '" onchange="salvarCelulaControleFolgas(this)" ' + (bloqueado ? 'disabled' : '') + '>' +
+              return '<td class="freq-day ' + (anteriorImplantacao ? 'folga-dia-inativo' : '') + '"><div class="freq-select-wrap ' + classes + (auto ? ' freq-paf-auto' : '') + (bloqueado ? ' freq-bloqueado' : '') + '"' + (auto ? ' title="' + escaparAttr(descricaoAuto) + '"' : '') + '><span class="freq-select-display" aria-hidden="true">' + escapar(atual) + '</span><select class="freq-native-select ' + classes + '" aria-label="' + escaparAttr(auto ? atual + ' — ' + descricaoAuto : 'Dia ' + dia + ' de ' + (pm.nomeGuerra || '')) + '" data-grupo="' + escaparAttr(grupo) + '" data-re="' + escaparAttr(pm.re || '') + '" data-dia="' + dia + '" data-valor-anterior="' + escaparAttr(atual) + '" onchange="salvarCelulaControleFolgas(this)" ' + (bloqueado ? 'disabled' : '') + '>' +
                 '<option value=""></option>' + opcoes.map(function(op) { return '<option value="' + escaparAttr(op) + '" ' + (atual === String(op) ? 'selected' : '') + '>' + escapar(op) + '</option>'; }).join('') +
                 '</select></div></td>';
             }).join('') +
