@@ -12832,7 +12832,7 @@ function epMesclarResenhaFt(payload,auto){
             return card;
           }).join('')+'</div></section>';
         }).join('')+'</div>';
-        if(lista.length)html+='<h2 style="margin-top:22px">Operações cadastradas</h2><div class="op-list">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>{const mod=o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM';const equipes=o.modalidade==='AMBOS'?`Equipes Tático: ${esc(o.equipes_tatico)} · Equipes ROCAM: ${esc(o.equipes_rocam)}`:`Equipes: ${esc(o.modalidade==='TATICO'?o.equipes_tatico:o.equipes_rocam)}`;return `<article class="op-list-item"><h3>${esc(br(o.data))} — ${esc(o.nome)}</h3><p>${o.os?`OS ${esc(o.os)} · `:''}Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)}</p><p>Prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)} · ${esc((o.pelotoes||[]).join(', '))}</p><p>Modalidade(s): ${esc(mod)} · ${equipes}</p>${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`}).join('')+'</div>';
+        if(lista.length)html+='<h2 style="margin-top:22px">Operações cadastradas</h2><div class="op-list">'+lista.sort((a,b)=>a.data.localeCompare(b.data)).map(o=>{const mod=o.modalidade==='AMBOS'?'Tático + ROCAM':o.modalidade==='TATICO'?'Tático':'ROCAM';const equipes=o.modalidade==='AMBOS'?`Equipes Tático: ${esc(o.equipes_tatico)} · Equipes ROCAM: ${esc(o.equipes_rocam)}`:`Equipes: ${esc(o.modalidade==='TATICO'?o.equipes_tatico:o.equipes_rocam)}`;return `<article class="op-list-item"><h3>${esc(br(o.data))} — ${esc(o.nome)}</h3><p>${o.os?`OS ${esc(o.os)} · `:''}Apresentação ${esc(o.hora_apresentacao)} em ${esc(o.local_revista)}</p><p>${o.data_limite&&o.hora_limite?`Prazo ${esc(br(o.data_limite))} às ${esc(o.hora_limite)} · `:''}${esc((o.pelotoes||[]).join(', '))}</p><p>Modalidade(s): ${esc(mod)} · ${equipes}</p>${dados.pode_editar?`<div class="op-actions"><button class="btn-page" data-op-editar="${esc(o.id)}">EDITAR</button><button class="btn-page" data-op-cancelar="${esc(o.id)}" data-rev="${esc(o.revisao)}">CANCELAR</button></div>`:''}</article>`}).join('')+'</div>';
         calendar.innerHTML=html;
         calendar.querySelectorAll('[data-op-editar]').forEach(b=>b.addEventListener('click',()=>abrirFormulario(lista.find(o=>o.id===b.dataset.opEditar))));
         calendar.querySelectorAll('[data-op-cancelar]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('Cancelar esta operação? Ela será retirada da Resenha e do calendário ativo.'))return;try{await executar('cancelar',{id:b.dataset.opCancelar,revisao:Number(b.dataset.rev)});await atualizar();}catch(e){alerta(esc(e.message));}}));
@@ -12847,8 +12847,8 @@ function epMesclarResenhaFt(payload,auto){
             <label>OS (quando houver)<input maxlength="100" name="os" value="${esc(reg.os||'')}"></label>
             <label>Horário de apresentação<input required type="time" name="hora_apresentacao" value="${esc(reg.hora_apresentacao||reg.inicio||'')}"></label>
             <label class="op-span2">Local de revista<input required maxlength="200" name="local_revista" value="${esc(reg.local_revista||'')}"></label>
-            <label>Data limite para envio<input required type="date" name="data_limite" value="${esc(reg.data_limite||dia)}"></label>
-            <label>Hora limite para envio<input required type="time" name="hora_limite" value="${esc(reg.hora_limite||'')}"></label>
+            <label>Data limite para envio (opcional)<input type="date" name="data_limite" value="${esc(reg.data_limite||'')}"></label>
+            <label>Hora limite para envio (opcional)<input type="time" name="hora_limite" value="${esc(reg.hora_limite||'')}"></label>
             <label class="op-link-field">Link para preenchimento das equipes<div class="op-link-wrap"><input type="url" name="link_preenchimento" maxlength="1000" placeholder="https://..." value="${esc(reg.link_preenchimento||'')}"><button type="button" class="btn-page" id="opPreencherFt" ${reg.link_preenchimento?'':'disabled'}>PREENCHER</button></div></label>
             <label id="opEquipesTaticoFt">Quantidade de equipes Tático<input type="number" min="0" max="20" name="equipes_tatico" value="${esc(reg.equipes_tatico||0)}"></label>
             <label id="opEquipesRocamFt">Quantidade de equipes ROCAM<input type="number" min="0" max="20" name="equipes_rocam" value="${esc(reg.equipes_rocam||0)}"></label>
@@ -12882,7 +12882,7 @@ function epMesclarResenhaFt(payload,auto){
         form.addEventListener('submit',async ev=>{
           ev.preventDefault();const b=form.querySelector('[type=submit]');b.disabled=true;msg.textContent='Salvando operação…';
           const pelotoes=Array.from(form.querySelectorAll('[name=pelotoes]:checked')).map(x=>x.value);
-          const payload={id:reg.id||null,revisao:reg.revisao||null,data:form.elements.data.value,nome:form.elements.nome.value.trim(),os:form.elements.os.value.trim(),hora_apresentacao:form.elements.hora_apresentacao.value,local_revista:form.elements.local_revista.value.trim(),data_limite:form.elements.data_limite.value,hora_limite:form.elements.hora_limite.value,link_preenchimento:form.elements.link_preenchimento.value.trim(),pelotoes,modalidade:modal.value,equipes_tatico:Number(form.elements.equipes_tatico.value||0),equipes_rocam:Number(form.elements.equipes_rocam.value||0),efetivo_empenhado:form.elements.efetivo_empenhado.value?Number(form.elements.efetivo_empenhado.value):null};
+          const payload={id:reg.id||null,revisao:reg.revisao||null,data:form.elements.data.value,nome:form.elements.nome.value.trim(),os:form.elements.os.value.trim(),hora_apresentacao:form.elements.hora_apresentacao.value,local_revista:form.elements.local_revista.value.trim(),data_limite:form.elements.data_limite.value||null,hora_limite:form.elements.hora_limite.value||null,link_preenchimento:form.elements.link_preenchimento.value.trim(),pelotoes,modalidade:modal.value,equipes_tatico:Number(form.elements.equipes_tatico.value||0),equipes_rocam:Number(form.elements.equipes_rocam.value||0),efetivo_empenhado:form.elements.efetivo_empenhado.value?Number(form.elements.efetivo_empenhado.value):null};
           try{await executar('salvar',payload);await atualizar();alerta('Operação salva. O calendário de Resenhas será atualizado com os Pelotões convocados.');}
           catch(e){msg.textContent=e.message;b.disabled=false;}
         });
@@ -13091,25 +13091,30 @@ function epMesclarResenhaFt(payload,auto){
           ${funcao(p)?`<small>${e(funcao(p))}</small>`:''}
           ${p.afastamento?`<small class="qe-afastado">${e(p.afastamento)}</small>`:''}</div></div>${escolhas}</li>`;
       }
+      function ehFolgaOuDispensa(p) {
+        const chave=String(p?.afastamento||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+        return ['FOL','FOLGA','FOLGAS','FF','FM','FC','DS','DISPENSA','DISPENSADESERVICO'].includes(chave);
+      }
       function render() {
         abas.innerHTML=botao('aba-atual','EFETIVO ATUAL',`aria-pressed="${aba==='atual'}"`)+(atual.pode_montar?botao('aba-equipes','MONTAGEM DE EQUIPES',`aria-pressed="${aba==='equipes'}"`):'')+botao('aba-matriz','MATRIZ DE FOTOS',`aria-pressed="${aba==='matriz'}"`);
         if(aba==='matriz') { renderMatriz(); return; }
         if(aba==='atual') {
-          const contagem=Object.fromEntries(postos.map(([k])=>[k,atual.efetivo.filter(p=>p.categoria.toLowerCase()===k).length]));
-          const outros=atual.efetivo.filter(p=>p.categoria==='OUTRO').length;
+          const efetivoAtual=atual.efetivo.map(p=>ehFolgaOuDispensa(p)?{...p,afastamento:null}:p);
+          const contagem=Object.fromEntries(postos.map(([k])=>[k,efetivoAtual.filter(p=>p.categoria.toLowerCase()===k).length]));
+          const outros=efetivoAtual.filter(p=>p.categoria==='OUTRO').length;
           const totalFix=postos.reduce((v,[k])=>v+Number(atual.fixado[k]),0);
           const rotulosPosto={cap:'Oficiais · Cap PM',ten:'Oficiais · Ten PM',sub_sgt:'Subtenentes e Sargentos PM',cb_sd:'Cabos e Soldados PM'};
-          const by=Object.fromEntries(grupos.map(([k])=>[k,atual.efetivo.filter(p=>p.afastamento?k==='AFAST':p.grupo===k)]));
+          const by=Object.fromEntries(grupos.map(([k])=>[k,efetivoAtual.filter(p=>p.afastamento?k==='AFAST':p.grupo===k)]));
           const visiveis=grupos.filter(([k])=>k!=='CONFERIR'||by[k].length);
           if(!visiveis.some(([k])=>k===grupo))grupo='1_PEL';
           box.innerHTML=`<section class="modal-card qe-secao"><h2>Resumo da Companhia</h2>
-            <div class="qe-numeros"><div><small>Fixado</small><strong>${totalFix}</strong></div><div><small>Existente</small><strong>${atual.efetivo.length}</strong></div><div><small>Claro total</small><strong>${Math.max(0,totalFix-atual.efetivo.length)}</strong></div></div>
+            <div class="qe-numeros"><div><small>Fixado</small><strong>${totalFix}</strong></div><div><small>Existente</small><strong>${efetivoAtual.length}</strong></div><div><small>Claro total</small><strong>${Math.max(0,totalFix-efetivoAtual.length)}</strong></div></div>
             ${atual.sincronizado?`<p>Planilha sincronizada em ${e(new Date(atual.sincronizado).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))}.</p>`:''}
             ${atual.cadastros_a_conferir?`<p class="qe-erro">${Number(atual.cadastros_a_conferir)} cadastro(s) da planilha sem vínculo ativo no Supabase. Confira antes de usar o total.</p>`:''}
             <section class="qe-vagas" aria-label="Vagas e existentes por círculo hierárquico"><h3>Vagas e efetivo por círculo hierárquico</h3>
               <div class="qe-vagas-grid">${postos.map(([k,n])=>{const fix=Number(atual.fixado[k]||0),ex=contagem[k]||0,claro=fix-ex;return `<article class="qe-vaga qe-vaga-${k}"><div class="qe-vaga-titulo">${rotulosPosto[k]}</div><div class="qe-vaga-numeros"><div><small>FIXADO</small><strong>${fix}</strong></div><div><small>EXISTENTE</small><strong>${ex}</strong></div><div class="qe-claro"><small>${claro<0?'EXCEDENTE':'CLARO'}</small><strong>${Math.abs(claro)}</strong></div></div></article>`;}).join('')}</div>
               ${outros?`<p>${outros} policial(is) em outra graduação ou a conferir. O total de existentes inclui afastados, exibidos separadamente abaixo.</p>`:'<p>Existente inclui o efetivo afastado; a disponibilidade atual aparece na seção Afastamentos.</p>'}
-            </section>${botao('atualizar','ATUALIZAR EFETIVO')}<p><strong>${atual.efetivo.length-by.AFAST.length}</strong> sem afastamento registrado · <strong>${by.AFAST.length}</strong> em afastamento.</p>
+            </section>${botao('atualizar','ATUALIZAR EFETIVO')}<p><strong>${efetivoAtual.length-by.AFAST.length}</strong> sem afastamento registrado · <strong>${by.AFAST.length}</strong> em afastamento.</p>
             ${atual.pode_editar_fixado?'<details><summary>Editar efetivo fixado</summary><form id="qeFixado" class="qe-controles">'+postos.map(([k,n])=>`<label>${n}<input name="${k}" type="number" min="0" max="999" required value="${atual.fixado[k]}"></label>`).join('')+'<button class="btn-page" type="submit">SALVAR FIXADO</button></form></details>':''}</section>
             <div class="qe-controles qe-grupos" aria-label="Grupos do efetivo">${visiveis.map(([k,n])=>botao('grupo',`${n} · ${by[k].length}`,`data-grupo="${k}" aria-pressed="${grupo===k}"`)).join('')}</div>
             <div class="qe-efetivo-grid">${visiveis.map(([k,n])=>`<section class="modal-card qe-secao qe-grupo ${grupo===k?'qe-grupo-ativo':''}" data-grupo="${k}"><h2>${n} <small>(${by[k].length})</small></h2>
@@ -13241,12 +13246,15 @@ function epMesclarResenhaFt(payload,auto){
         else if(acao==='aba-matriz'){aba='matriz';render();}
         else if(acao==='atualizar'){executar(async()=>{atual=await api('atual');render();info('Efetivo atualizado.');});}
         else if(acao==='aba-equipes') {
-          if(plano){aba='equipes';render();return;}
-          executar(async()=>{lista=await api('listar_montagens');pessoas=atual.efetivo;plano=novo();aba='equipes';render();});
+          executar(async()=>{
+            const dia=plano?.dia||atual.hoje;
+            const [salvas,disp]=await Promise.all([api('listar_montagens'),dia>=atual.hoje?api('disponibilidade',{dia}):Promise.resolve({efetivo:atual.efetivo})]);
+            lista=salvas;pessoas=disp.efetivo;if(!plano)plano=novo();aba='equipes';render();
+          });
         } else if(acao==='grupo'){grupo=b.dataset.grupo;render();root.querySelector(`[data-qe="grupo"][data-grupo="${grupo}"]`)?.focus({preventScroll:true});}
         else if(acao==='novo'){
           if(alterado&&!window.confirm('Descartar as alterações da montagem atual?'))return;
-          plano=novo();pessoas=atual.efetivo;alterado=false;render();
+          executar(async()=>{plano=novo();pessoas=(await api('disponibilidade',{dia:atual.hoje})).efetivo;alterado=false;render();});
         } else if(acao==='adicionar'){
           if(plano.equipes.length>=20){info('Limite de 20 equipes.',true);return;}
           let numero=1;while(plano.equipes.some(eq=>eq.nome==='Equipe '+numero))numero++;
@@ -13266,7 +13274,7 @@ function epMesclarResenhaFt(payload,auto){
           if(!window.confirm('Excluir permanentemente o rascunho “'+(plano.titulo||'Montagem')+'”? Esta ação não pode ser desfeita.'))return;
           executar(async()=>{
             await rpcPlanoFerias('ft_quadro_excluir_montagem_v1',{p_id:plano.id,p_revisao:Number(plano.revisao)});
-            lista=lista.filter(x=>String(x.id)!==String(plano.id));plano=novo();pessoas=atual.efetivo;alterado=false;render();info('Rascunho excluído.');
+            lista=lista.filter(x=>String(x.id)!==String(plano.id));plano=novo();pessoas=(await api('disponibilidade',{dia:atual.hoje})).efetivo;alterado=false;render();info('Rascunho excluído.');
           });
         }
         else if(acao==='salvar'){
