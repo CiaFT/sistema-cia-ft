@@ -13093,7 +13093,7 @@ function epMesclarResenhaFt(payload,auto){
       }
       function ehFolgaOuDispensa(p) {
         const chave=String(p?.afastamento||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-        return ['FOL','FOLGA','FOLGAS','FF','FM','FC','DS','DISPENSA','DISPENSADESERVICO'].includes(chave);
+        return chave.startsWith('FOLGA')||['FOL','FF','FM','FC','DS','DISPENSA','DISPENSADESERVICO'].includes(chave);
       }
       function render() {
         abas.innerHTML=botao('aba-atual','EFETIVO ATUAL',`aria-pressed="${aba==='atual'}"`)+(atual.pode_montar?botao('aba-equipes','MONTAGEM DE EQUIPES',`aria-pressed="${aba==='equipes'}"`):'')+botao('aba-matriz','MATRIZ DE FOTOS',`aria-pressed="${aba==='matriz'}"`);
