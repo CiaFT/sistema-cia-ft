@@ -10704,6 +10704,17 @@ function epMesclarResenhaFt(payload,auto){
       finally{botao.disabled=false;}
     }
 
+    async function pafFiltrarSolicitacoesEfetivoAtualFt_(dados) {
+      const solicitacoes=Array.isArray(dados?.solicitacoes_visiveis)?dados.solicitacoes_visiveis:[];
+      const ids=[...new Set(solicitacoes.map(s=>String(s?.solicitacao_id||'').trim()).filter(Boolean))];
+      const resposta=await rpcPlanoFerias('ft_paf_filtrar_efetivo_atual_v1',{p_solicitacoes:ids,p_res:[]});
+      const atuais=new Set(Array.isArray(resposta?.solicitacao_ids)?resposta.solicitacao_ids.map(String):[]);
+      dados.solicitacoes_visiveis=solicitacoes.filter(s=>atuais.has(String(s?.solicitacao_id||'')));
+      if(dados.minha_solicitacao?.solicitacao_id && !atuais.has(String(dados.minha_solicitacao.solicitacao_id))) dados.minha_solicitacao=null;
+      dados.paf_efetivo_atualizado_em=resposta?.capturado||'';
+      return dados;
+    }
+
     async function carregarPlanoAnualFerias(anoFruicao) {
       const aviso = document.getElementById('feriasAviso');
       const conteudo = document.getElementById('feriasConteudo');
@@ -10713,6 +10724,8 @@ function epMesclarResenhaFt(payload,auto){
       conteudo.innerHTML = '';
       try {
         const dados = await rpcPlanoFerias('ft_paf_fruicao_listar_v2', { p_ano_fruicao: anoFruicao?Number(anoFruicao):null });
+        if(!conteudo.isConnected)return;
+        await pafFiltrarSolicitacoesEfetivoAtualFt_(dados);
         if(!conteudo.isConnected)return;
         const u=APP.usuario || {};
         const papel=String(u.perfilAcesso || u.roleCode || u.role_code || '').toUpperCase();
@@ -11194,7 +11207,12 @@ function epMesclarResenhaFt(payload,auto){
       if (botao) { botao.disabled = true; botao.textContent = 'PREPARANDO...'; }
       try {
         const dados = await rpcPlanoFerias('appft_ferias_exportar', { p_ano_fruicao: Number(ciclo.ano_fruição) });
-        const lista = Array.isArray(dados.solicitacoes) ? dados.solicitacoes : [];
+        let lista = Array.isArray(dados.solicitacoes) ? dados.solicitacoes : [];
+        const filtroEfetivo=await rpcPlanoFerias('ft_paf_filtrar_efetivo_atual_v1',{
+          p_solicitacoes:[],p_res:lista.map(p=>String(p?.re||'').trim()).filter(Boolean)
+        });
+        const reAtivos=new Set(Array.isArray(filtroEfetivo?.re_ativos)?filtroEfetivo.re_ativos.map(String):[]);
+        lista=lista.filter(p=>reAtivos.has(String(p?.re||'').replace(/\D/g,'').slice(0,6)));
         if (!lista.length) throw new Error('Não há solicitações registradas para emitir neste ciclo.');
         // A RPC conserva a ordem: graduação DESC, peso de antiguidade DESC.
         const linhas = lista.map(function(p, i) {
@@ -16215,33 +16233,6 @@ function epMesclarResenhaFt(payload,auto){
       bloquearDuplicadosPorClasse('.pm-select');
     }
 
-    function validarCoberturaResenhaCliente_(payload) {
-      const pel=epChavePelResenhaFt(payload?.pelotao||'');
-      const dados=APP.dadosResenha||{};
-      const roster=(dados.efetivoFt||dados.efetivoCadastro||dados.efetivoAtivo||[])
-        .filter(pm=>epChavePelResenhaFt(pm.pelotao)===pel);
-      if(!pel||!roster.length)throw new Error('Não foi possível confirmar o efetivo operacional do Pel. A resenha foi bloqueada.');
-      const empenhados=new Set();
-      (payload.itens||[]).forEach(item=>{
-        if(!item)return;
-        const tipo=String(item.tipo||'').toUpperCase();
-        const campo=normalizarTexto(item.campo||'').replace(/[^A-Z0-9]/g,'');
-        if(!['FT','ROCAM','FOLGA_DISPENSA','AFASTAMENTO','DISPOSICAO_CIA_FT'].includes(tipo))return;
-        if(['FT','ROCAM'].includes(tipo)&&/VTR|MOTO/.test(campo))return;
-        if(['FOLGA_DISPENSA','AFASTAMENTO','DISPOSICAO_CIA_FT'].includes(tipo)&&campo!=='POLICIAL')return;
-        const tecnico=String(item.valorTecnico||'').trim();
-        const texto=String(item.valor||'');
-        const achado=texto.match(/(?:^|\b)RE\s*[:\-]?\s*([0-9]{5,6}(?:-[0-9A-Z])?)/i);
-        const re=tecnico?epChaveReGestorFt(tecnico):(achado?epChaveReGestorFt(achado[1]):'');
-        if(re)empenhados.add(re);
-      });
-      const pendentes=roster.filter(pm=>!empenhados.has(epChaveReGestorFt(pm.re)));
-      if(pendentes.length){
-        const nomes=pendentes.map(pm=>pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto,'RE '+pm.re].filter(Boolean).join(' '));
-        throw new Error('RESENHA SEM EMPENHO: inclua em equipe, à disposição, folga ou afastamento: '+nomes.join('; ')+'.');
-      }
-    }
-
     function atualizarResumoNaoEmpenhadosResenha() {
       const painel=document.getElementById('resenhaNaoEmpenhados');
       if(!painel)return;
@@ -16613,7 +16604,6 @@ function epMesclarResenhaFt(payload,auto){
         epMesclarResenhaFt(payload,integracao.itens);
         cursosMesclarResenhaFt(payload,consultaCursos.itens||[]);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
-        validarCoberturaResenhaCliente_(payload);
         return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
@@ -16631,9 +16621,7 @@ function epMesclarResenhaFt(payload,auto){
           void carregarCalendarioResenhaFt_();
         })
         .catch(function(err) {
-          const mensagem=err.message||String(err);
-          if(mensagem.indexOf('RESENHA SEM EMPENHO:')===0)mostrarValidacaoResenha([mensagem]);
-          mostrarToastFt('Resenha não enviada', mensagem);
+          mostrarToastFt('Resenha não enviada', err.message || String(err));
         })
         .finally(function() {
           if(overlay){
