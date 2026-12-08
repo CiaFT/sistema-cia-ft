@@ -12749,7 +12749,7 @@ function epMesclarResenhaFt(payload,auto){
           dados=retorno; montarEditor(); montarLista(); painel.textContent=msg; painel.hidden=false;
         }catch(erro){
           if(!atual())return;
-          editor.replaceChildren();lista.replaceChildren();listaDs.replaceChildren();
+          editor.replaceChildren();lista.replaceChildren();
           painel.textContent=erro.message==='SUPABASE_PASSWORD_REQUIRED'?'Não foi possível autenticar no Supabase. Confira a sessão do Portal.':erro.message;
           const b=document.createElement('button');b.type='button';b.className='btn-page';b.textContent='TENTAR NOVAMENTE';b.addEventListener('click',()=>carregar());lista.appendChild(b);
         }
@@ -12906,17 +12906,14 @@ function epMesclarResenhaFt(payload,auto){
           <p>LP, LTS, Conval, etc</p>
         </div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
         <div class="modal-card"><p id="afastamentosMsgFt" role="status" aria-live="polite"></p>
-          <div id="afastamentosEditorFt"></div><div id="afastamentosDsFt"></div><div id="afastamentosListaFt"></div>
+          <div id="afastamentosEditorFt"></div><div id="afastamentosListaFt"></div>
         </div></div>`;
       const painel=document.getElementById('afastamentosMsgFt');
       const editor=document.getElementById('afastamentosEditorFt');
       const lista=document.getElementById('afastamentosListaFt');
-      const listaDs=document.getElementById('afastamentosDsFt');
       const atual=()=>painel&&painel.isConnected;
       const dataBR=d=>String(d||'').split('-').reverse().join('/');
-      let dados=null, dsDados={itens:[]}, dsErro='';
-      const perfilDs=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
-      const gestorDs=['GESTOR','GESTOR_FT','GESTOR_TEC_FT','GESTOR_TECNICO_FT'].includes(perfilDs);
+      let dados=null;
 
       function montarEditor(registro={}) {
         const efetivo=dados?.efetivo||[];
@@ -12962,26 +12959,6 @@ function epMesclarResenhaFt(payload,auto){
       }
 
       function montarLista() {
-        const dsItens=dsDados?.itens||[];
-        listaDs.innerHTML='<h2>Dispensas de Serviço — fluxo PMP-118</h2><p>DS autorizadas pelo Cmt Cia e DS cuja autorização foi revertida. O cancelamento retira a DS dos fluxos ativos e preserva a tramitação no histórico.</p>'+
-          (dsErro?'<p class="adm-alerta">Não foi possível consultar as DS: '+escapar(dsErro)+'</p>':'')+
-          (dsItens.length?'<div class="eap-tabela-wrap"><table class="eap-tabela"><thead><tr><th>POLICIAL</th><th>STATUS</th><th>INÍCIO</th><th>DIAS</th><th>MOTIVO</th><th>AÇÕES</th></tr></thead><tbody>'+dsItens.map((x,i)=>'<tr><td><strong>'+escapar([x.identidade?.posto,x.identidade?.re,x.identidade?.guerra||x.identidade?.nome].filter(Boolean).join(' · '))+'</strong></td><td>'+escapar(x.situacao||x.estado)+'</td><td>'+escapar(dataBR(x.inicio))+'</td><td>'+escapar(x.dias)+'</td><td>'+escapar(x.motivo||'—')+'</td><td>'+(gestorDs?'<button type="button" class="btn-page" data-cancelar-ds="'+i+'">CANCELAR / RETIRAR DS</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p>Nenhuma DS autorizada ou revertida pendente de baixa.</p>');
-        listaDs.querySelectorAll('[data-cancelar-ds]').forEach(btn=>btn.addEventListener('click',async()=>{
-          const x=dsItens[Number(btn.dataset.cancelarDs)];
-          if(!await confirmarToastFt('CANCELAR / RETIRAR DS','A DS deixará de ser considerada nos fluxos ativos. A tramitação original será mantida no histórico.')||!atual())return;
-          const nota=window.prompt('Informe a justificativa para cancelar/retirar esta DS (obrigatória, até 160 caracteres):','');
-          if(nota===null)return;
-          const justificativa=String(nota).trim();
-          if(!justificativa||justificativa.length>160){painel.textContent='Informe uma justificativa entre 1 e 160 caracteres.';return;}
-          btn.disabled=true;
-          try{
-            const q=await dsRpcFt('detalhar',{id:x.id});
-            if(!q.pode_excluir)throw new Error('Seu perfil não pode cancelar esta solicitação.');
-            await dsRpcFt('excluir',{id:q.id,versao:q.versao,nota:justificativa});
-            if(atual())await carregar('DS cancelada. A exclusão foi registrada e o histórico foi preservado.');
-          }catch(err){if(atual())painel.textContent=err.message||String(err);}
-          finally{btn.disabled=false;}
-        }));
         const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&x.situacao==='Em andamento');
         lista.innerHTML='<h2>Afastamentos em andamento</h2>';
         if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento em andamento.</p>');return;}
@@ -13006,13 +12983,7 @@ function epMesclarResenhaFt(payload,auto){
       async function carregar(msg='') {
         painel.textContent='Carregando afastamentos…';
         try{
-          const respostas=await Promise.all([
-            rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}),
-            rpcPlanoFerias('pmp118_ds_afastamentos_listar_v1',{}).then(r=>({ok:true,dados:r})).catch(e=>({ok:false,erro:e.message||String(e)}))
-          ]);
-          dados=respostas[0];
-          dsDados=respostas[1].ok?(respostas[1].dados||{itens:[]}):{itens:[]};
-          dsErro=respostas[1].ok?'':respostas[1].erro;
+          dados=await rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}});
           if(!atual())return;
           montarEditor();montarLista();painel.textContent=msg;
         }catch(err){
@@ -14705,18 +14676,6 @@ function epMesclarResenhaFt(payload,auto){
     }
 
 
-    function dataIsoEscalaCiaFtDiasRelativa_(dias) {
-      const partes=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));
-      return new Date(Date.UTC(Number(partes.year),Number(partes.month)-1,Number(partes.day)+Number(dias||0))).toISOString().slice(0,10);
-    }
-
-    function perfilPodeConsultarHistoricoEscalaCiaFtCliente_() {
-      const perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
-      return ['CMT_CIA','CMT_CIA_FT','COMANDANTE_CIA_FT','COMANDANTE_DE_CIA','COMANDANTE_CIA',
-        'ENC_ADM','ENC_ADM_FT','ENCARREGADO_ADM_FT','ENCARREGADO_ADMINISTRATIVO',
-        'GESTOR','GESTOR_FT','GESTOR_TEC_FT','GESTOR_TECNICO_FT'].includes(perfil);
-    }
-
     function abrirEscalasCiaFt() {
       const box = document.getElementById('escalasFolgasConteudo');
       const dados = APP.dadosEscalasFolgas || {};
@@ -14739,22 +14698,9 @@ function epMesclarResenhaFt(payload,auto){
       box.innerHTML = `
         <div class="ef-section-head"><div><h2>Escalas Cia FT</h2><p>Escalas de serviço publicadas em PDF. A escala do dia seguinte aparece em destaque.</p></div><button type="button" onclick="renderizarMenuEscalasFolgas()">VOLTAR ÀS OPÇÕES</button></div>
         ${uploader}
-        ${perfilPodeConsultarHistoricoEscalaCiaFtCliente_() ? `<section class="ef-uploader ef-historico-escalas"><div class="ef-uploader-title"><span>⌕</span><div><h3>CONSULTAR ESCALAS ANTERIORES</h3><p>Pesquise uma data passada para abrir o PDF arquivado, inclusive versões substituídas.</p></div></div><form id="efHistoricoEscalasForm" class="ef-historico-form"><label>Data da escala<input type="date" name="dataServicoISO" required max="${escaparAttr(dataIsoEscalaCiaFtDiasRelativa_(-1))}"></label><button type="submit" class="ef-view-btn">PESQUISAR</button></form><div id="efHistoricoEscalasResultado" aria-live="polite"></div></section>` : ''}
         <div class="ef-escalas-list">
           ${escalas.length ? escalas.map(function(item) { return montarCardEscalaCiaFt(item, !!(dados.capacidades && dados.capacidades.podeExcluir)); }).join('') : '<div class="ef-empty" style="grid-column:1/-1"><strong>Nenhuma escala publicada.</strong><br>A escala ficará disponível aqui após o envio do PDF.</div>'}
         </div>`;
-      const historicoForm=box.querySelector('#efHistoricoEscalasForm');
-      if(historicoForm)historicoForm.onsubmit=async ev=>{
-        ev.preventDefault();const btn=historicoForm.querySelector('[type=submit]'),resultado=box.querySelector('#efHistoricoEscalasResultado');
-        const dataServicoISO=historicoForm.elements.dataServicoISO.value;btn.disabled=true;btn.textContent='PESQUISANDO...';resultado.innerHTML='<p class="resenha-loading">Consultando o arquivo de escalas…</p>';
-        try{const resp=await chamarApi('listar_escalas_cia_ft_historico',{login:APP.credenciais.login,senha:APP.credenciais.senha,dataServicoISO},{semCache:true});
-          if(!resp||!resp.ok)throw new Error(resp&&resp.erro||'Não foi possível consultar as escalas arquivadas.');
-          const itens=resp.dados?.escalas||[];
-          resultado.innerHTML=itens.length?'<div class="ef-escalas-list">'+itens.map(x=>'<article class="ef-escala-card"><span class="ef-escala-icon" aria-hidden="true">▣</span><div class="ef-escala-info"><strong>Escala de '+escapar(x.dataServicoBR||'')+'</strong><small>'+escapar([x.nomeArquivo,x.status==='SUBSTITUIDA'?'Versão arquivada/substituída':'Versão publicada',x.dataHoraUpload,x.enviadoPor].filter(Boolean).join(' • '))+'</small></div><div class="ef-card-actions"><button type="button" class="ef-view-btn" data-historico-id="'+escaparAttr(x.id)+'" data-historico-data="'+escaparAttr(x.dataServicoISO)+'">ABRIR PDF</button></div></article>').join('')+'</div>':'<div class="ef-empty"><strong>Nenhuma escala arquivada encontrada para '+escapar(dataServicoISO.split('-').reverse().join('/'))+'.</strong></div>';
-          resultado.querySelectorAll('[data-historico-id]').forEach(b=>b.onclick=()=>visualizarEscalaCiaFtHistorica(b.dataset.historicoId,b.dataset.historicoData,b));
-        }catch(err){resultado.innerHTML='<div class="adm-alerta">'+escapar(err.message||String(err))+'</div>';}
-        finally{btn.disabled=false;btn.textContent='PESQUISAR';}
-      };
     }
 
 
@@ -14920,16 +14866,6 @@ function epMesclarResenhaFt(payload,auto){
       return 'ef-num-folga';
     }
 
-
-    function visualizarEscalaCiaFtHistorica(idEscala,dataServicoISO,botao) {
-      if(!perfilPodeConsultarHistoricoEscalaCiaFtCliente_())return mostrarToastFt('Acesso restrito','Consulta histórica disponível somente para Cmt Cia, Enc Adm e Gestor.','erro');
-      const anterior=botao?.textContent||'';if(botao){botao.disabled=true;botao.textContent='ABRINDO...';}
-      Promise.all([chamarApi('baixar_escala_cia_ft_historica',{login:APP.credenciais.login,senha:APP.credenciais.senha,idEscala,dataServicoISO},{semCache:true}),carregarPdfJsFt()]).then(async([resp])=>{
-        if(!resp||!resp.ok)throw new Error(resp?.erro||'Falha ao abrir a escala arquivada.');
-        await exibirPdfEscalaCiaFt(resp.dados.base64,resp.dados.nomeArquivo,resp.dados.mimeType);
-      }).catch(err=>mostrarToastFt('Escala não aberta',err.message||String(err),'erro'))
-       .finally(()=>{if(botao&&document.body.contains(botao)){botao.disabled=false;botao.textContent=anterior||'ABRIR PDF';}});
-    }
 
     function visualizarEscalaCiaFt(idEscala, botao) {
       if (!idEscala) return;
@@ -16279,6 +16215,33 @@ function epMesclarResenhaFt(payload,auto){
       bloquearDuplicadosPorClasse('.pm-select');
     }
 
+    function validarCoberturaResenhaCliente_(payload) {
+      const pel=epChavePelResenhaFt(payload?.pelotao||'');
+      const dados=APP.dadosResenha||{};
+      const roster=(dados.efetivoFt||dados.efetivoCadastro||dados.efetivoAtivo||[])
+        .filter(pm=>epChavePelResenhaFt(pm.pelotao)===pel);
+      if(!pel||!roster.length)throw new Error('Não foi possível confirmar o efetivo operacional do Pel. A resenha foi bloqueada.');
+      const empenhados=new Set();
+      (payload.itens||[]).forEach(item=>{
+        if(!item)return;
+        const tipo=String(item.tipo||'').toUpperCase();
+        const campo=normalizarTexto(item.campo||'').replace(/[^A-Z0-9]/g,'');
+        if(!['FT','ROCAM','FOLGA_DISPENSA','AFASTAMENTO','DISPOSICAO_CIA_FT'].includes(tipo))return;
+        if(['FT','ROCAM'].includes(tipo)&&/VTR|MOTO/.test(campo))return;
+        if(['FOLGA_DISPENSA','AFASTAMENTO','DISPOSICAO_CIA_FT'].includes(tipo)&&campo!=='POLICIAL')return;
+        const tecnico=String(item.valorTecnico||'').trim();
+        const texto=String(item.valor||'');
+        const achado=texto.match(/(?:^|\b)RE\s*[:\-]?\s*([0-9]{5,6}(?:-[0-9A-Z])?)/i);
+        const re=tecnico?epChaveReGestorFt(tecnico):(achado?epChaveReGestorFt(achado[1]):'');
+        if(re)empenhados.add(re);
+      });
+      const pendentes=roster.filter(pm=>!empenhados.has(epChaveReGestorFt(pm.re)));
+      if(pendentes.length){
+        const nomes=pendentes.map(pm=>pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto,'RE '+pm.re].filter(Boolean).join(' '));
+        throw new Error('RESENHA SEM EMPENHO: inclua em equipe, à disposição, folga ou afastamento: '+nomes.join('; ')+'.');
+      }
+    }
+
     function atualizarResumoNaoEmpenhadosResenha() {
       const painel=document.getElementById('resenhaNaoEmpenhados');
       if(!painel)return;
@@ -16650,6 +16613,7 @@ function epMesclarResenhaFt(payload,auto){
         epMesclarResenhaFt(payload,integracao.itens);
         cursosMesclarResenhaFt(payload,consultaCursos.itens||[]);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
+        validarCoberturaResenhaCliente_(payload);
         return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
@@ -16667,7 +16631,9 @@ function epMesclarResenhaFt(payload,auto){
           void carregarCalendarioResenhaFt_();
         })
         .catch(function(err) {
-          mostrarToastFt('Resenha não enviada', err.message || String(err));
+          const mensagem=err.message||String(err);
+          if(mensagem.indexOf('RESENHA SEM EMPENHO:')===0)mostrarValidacaoResenha([mensagem]);
+          mostrarToastFt('Resenha não enviada', mensagem);
         })
         .finally(function() {
           if(overlay){
@@ -20456,7 +20422,7 @@ function epMesclarResenhaFt(payload,auto){
 
     function acaoApiSomenteLeitura(action) {
       const acao = normalizarTexto(action || '').replace(/[^A-Z0-9]/g, '');
-      return acao === 'LOGIN' || acao === 'PING' || acao === 'VERIFICARCONTROLEFOLGAS' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS','LISTARESCALASCIAFTHISTORICO'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
+      return acao === 'LOGIN' || acao === 'PING' || acao === 'VERIFICARCONTROLEFOLGAS' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
     }
 
 
@@ -21902,11 +21868,6 @@ function epMesclarResenhaFt(payload,auto){
     }
 
 </script>
-
-<style id="ft-historico-escalas-v148">
-.ef-historico-escalas{margin:18px 0}.ef-historico-form{display:flex;align-items:end;gap:12px;max-width:520px}.ef-historico-form label{display:grid;gap:6px;flex:1;font-size:.82rem;font-weight:700;color:#34404a}.ef-historico-form input{min-height:42px;padding:8px 12px;border:1px solid #d5dbe0;border-radius:12px;background:#fff;font:inherit}.ef-historico-form .ef-view-btn{min-height:42px}.ef-historico-escalas #efHistoricoEscalasResultado{margin-top:12px}.ef-historico-escalas .ef-escalas-list{grid-template-columns:1fr}.ef-historico-escalas .ef-escala-card{margin-top:8px}
-@media(max-width:600px){.ef-historico-form{align-items:stretch;flex-direction:column}.ef-historico-form label,.ef-historico-form button{width:100%}}
-</style>
 </body>
 </html>
 
