@@ -9280,7 +9280,7 @@ function epMesclarResenhaFt(payload,auto){
         ROTINAS_ADMINISTRATIVAS: { arquivo:'./icone-rotinas-administrativas.png?v=138-paginas-r1', alt:'' },
         CONSULTAS_P4: { arquivo:'./icone-consultas-p4.png?v=138-paginas-r1', alt:'' },
         PAINEL_ADMINISTRATIVO: { arquivo: './icone-painel-administrativo.png?v=1211-ft1408r1', alt: 'Painel Administrativo' },
-        AUDITORIA_SISTEMA: { arquivo: './icone-painel-administrativo.png?v=1211-ft1408r1', alt: 'Auditoria do Sistema' },
+        AUDITORIA_SISTEMA: { arquivo: './icone-auditoria-sistema.webp?v=148-auditoria', alt: 'Auditoria do Sistema' },
         CONSULTA_EFETIVO: { arquivo: './icone-consulta-efetivo.png?v=1211-ft1408r1', alt: 'Consulta Efetivo' },
         RESENHA_DE_ESCALAS: { arquivo: './icone-resenha-de-escalas.png?v=1211-ft1408r1', alt: 'Resenha de Escalas' },
         ESCALAS_ADM: { arquivo: './icone-escalas-adm.png?v=1211-ft1408r1', alt: 'Escalas ADM' },
@@ -13456,7 +13456,6 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const perfilAuditoria=normalizarTexto(APP.usuario.perfilAcesso||'').replace(/[\s-]+/g,'_');
       const gestorAuditoria=/^(GESTOR|GESTOR_FT|GESTOR_TEC_FT|GESTOR_TECNICO_FT|ADM_GERAL|ADMINISTRADOR_GERAL)$/.test(perfilAuditoria);
       return [
-        [gestorAuditoria, 'AUDITORIA_SISTEMA','AUDITORIA DO SISTEMA','Consulte acessos, ações e erros registrados.'],
         [quadroEfetivoPerfilFt(), 'QUADRO_EFETIVO','QUADRO DE EFETIVO','Consulte o efetivo da Companhia e a disponibilidade registrada.'],
         [usuarioTemPermissaoCliente('ESCALAS_ADM','visualizar'), 'ESCALAS_ADM','ESCALAS ADM','Preencha ou consulte a escala administrativa semanal.'],
         [painel, 'CONTROLE_FREQUENCIA','CONTROLE DE FREQUÊNCIA','Lançamento, conferência e fechamento mensal.'],
@@ -13466,7 +13465,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         [podeAcessarOperacoesCiaFt(), 'OPERACOES_CIA_FT','OPERAÇÕES','Planejamento e lembretes das operações da FT.'],
         [podeAcessarAfastamentosFt(), 'AFASTAMENTOS_CIA_FT','AFASTAMENTOS','LP, LTS, Conval, etc'],
         [podeConsultarArmarioCliente(), 'CONSULTAS_P4','CONSULTAS P/4','Localize armários e materiais do efetivo.'],
-        [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.']
+        [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.'],
+        [gestorAuditoria, 'AUDITORIA_SISTEMA','AUDITORIA DO SISTEMA','Consulte acessos, ações e erros registrados.']
       ].filter(([permitido]) => permitido).map(([,id,titulo,descricao]) => ({id,titulo,descricao}));
     }
 
