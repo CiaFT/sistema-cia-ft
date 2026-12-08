@@ -7612,6 +7612,9 @@ Banco de dados: Google Sheets.
       permissoes: {},
       credenciais: null,
       sessaoApi: null,
+      auditTicket: null,
+      auditTicketExpiraEm: 0,
+      auditEndpoint: 'https://zmsuvyyqddvqjaacutcl.supabase.co/functions/v1/appft-auditoria',
       sessaoExpiraEm: 0,
       renovacaoSessao: null,
       dadosControleFrequencia: null,
@@ -7712,6 +7715,8 @@ Banco de dados: Google Sheets.
           APP.permissoes = resp.dados.permissoes || {};
           APP.credenciais = { login: login, senha: senha };
           APP.sessaoApi = resp.dados.sessaoToken || null;
+          APP.auditTicket = resp.dados.auditTicket || null;
+          APP.auditTicketExpiraEm = Date.now() + 10 * 60 * 1000;
           APP.sessaoExpiraEm = Number(resp.dados.sessaoExpiraEm || 0);
           APP.sessaoGeracao = Number(APP.sessaoGeracao || 0) + 1;
 
@@ -7720,6 +7725,7 @@ Banco de dados: Google Sheets.
           window.scrollTo(0, 0);
 
           abrirHome();
+          ftAuditoriaRegistrarEvento('LOGIN_SUCESSO', {modulo:'LOGIN',pagina:'LOGIN',resultado:'OK'});
           /* A ponte começa logo após a resposta do login: não concorre com a
              autenticação e já fica pronta para o primeiro acesso a uma página. */
           setTimeout(iniciarPonteApiFt, 100);
@@ -9274,6 +9280,7 @@ function epMesclarResenhaFt(payload,auto){
         ROTINAS_ADMINISTRATIVAS: { arquivo:'./icone-rotinas-administrativas.png?v=138-paginas-r1', alt:'' },
         CONSULTAS_P4: { arquivo:'./icone-consultas-p4.png?v=138-paginas-r1', alt:'' },
         PAINEL_ADMINISTRATIVO: { arquivo: './icone-painel-administrativo.png?v=1211-ft1408r1', alt: 'Painel Administrativo' },
+        AUDITORIA_SISTEMA: { arquivo: './icone-painel-administrativo.png?v=1211-ft1408r1', alt: 'Auditoria do Sistema' },
         CONSULTA_EFETIVO: { arquivo: './icone-consulta-efetivo.png?v=1211-ft1408r1', alt: 'Consulta Efetivo' },
         RESENHA_DE_ESCALAS: { arquivo: './icone-resenha-de-escalas.png?v=1211-ft1408r1', alt: 'Resenha de Escalas' },
         ESCALAS_ADM: { arquivo: './icone-escalas-adm.png?v=1211-ft1408r1', alt: 'Escalas ADM' },
@@ -9379,6 +9386,8 @@ function epMesclarResenhaFt(payload,auto){
 
     function abrirModulo(id) {
       const modulo = normalizarModuloCliente(id);
+      ftAuditoriaRegistrarEvento('PAGINA_ACESSADA',{modulo:modulo,pagina:modulo,resultado:'ABERTA'});
+      if (modulo === 'AUDITORIA_SISTEMA') { abrirAuditoriaSistemaFt(); return; }
       if (modulo === 'CURSOS_CIA_FT') { abrirCursosFt(); return; }
       if (modulo === 'OPERACOES_CIA_FT') { abrirOperacoesCiaFt(); return; }
       if (modulo === 'AFASTAMENTOS_CIA_FT') { abrirAfastamentosFt(); return; }
@@ -13444,7 +13453,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     function montarMenusGestaoCiaFt() {
       if (!APP.usuario) return [];
       const painel = usuarioTemPermissaoCliente('PAINEL_ADMINISTRATIVO','visualizar');
+      const perfilAuditoria=normalizarTexto(APP.usuario.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      const gestorAuditoria=/^(GESTOR|GESTOR_FT|GESTOR_TEC_FT|GESTOR_TECNICO_FT|ADM_GERAL|ADMINISTRADOR_GERAL)$/.test(perfilAuditoria);
       return [
+        [gestorAuditoria, 'AUDITORIA_SISTEMA','AUDITORIA DO SISTEMA','Consulte acessos, ações e erros registrados.'],
         [quadroEfetivoPerfilFt(), 'QUADRO_EFETIVO','QUADRO DE EFETIVO','Consulte o efetivo da Companhia e a disponibilidade registrada.'],
         [usuarioTemPermissaoCliente('ESCALAS_ADM','visualizar'), 'ESCALAS_ADM','ESCALAS ADM','Preencha ou consulte a escala administrativa semanal.'],
         [painel, 'CONTROLE_FREQUENCIA','CONTROLE DE FREQUÊNCIA','Lançamento, conferência e fechamento mensal.'],
@@ -13456,6 +13468,40 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         [podeConsultarArmarioCliente(), 'CONSULTAS_P4','CONSULTAS P/4','Localize armários e materiais do efetivo.'],
         [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.']
       ].filter(([permitido]) => permitido).map(([,id,titulo,descricao]) => ({id,titulo,descricao}));
+    }
+
+    function ftAuditoriaEhGestorCliente() {
+      const p=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      return /^(GESTOR|GESTOR_FT|GESTOR_TEC_FT|GESTOR_TECNICO_FT|ADM_GERAL|ADMINISTRADOR_GERAL)$/.test(p);
+    }
+    function ftAuditoriaHojeIso() { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+    function abrirAuditoriaSistemaFt() {
+      if(!APP.usuario||!ftAuditoriaEhGestorCliente()){abrirAcessoNegado('Auditoria do Sistema');return;}
+      window.scrollTo(0,0);
+      const hoje=ftAuditoriaHojeIso(),inicio=new Date(Date.now()-6*86400000),inicioIso=inicio.getFullYear()+'-'+String(inicio.getMonth()+1).padStart(2,'0')+'-'+String(inicio.getDate()).padStart(2,'0');
+      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>Auditoria do Sistema</h1><p>Acessos, páginas abertas, ações e falhas registradas. A localização é aproximada pela conexão IP.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div><section class="panel-card" style="padding:18px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end"><label>Data inicial<input id="audInicio" type="date" value="${inicioIso}" class="input-page"></label><label>Data final<input id="audFim" type="date" value="${hoje}" class="input-page"></label><label>RE (opcional)<input id="audRe" type="text" inputmode="numeric" maxlength="12" class="input-page" placeholder="Todos"></label><label>Evento<select id="audEvento" class="input-page"><option value="">Todos</option><option>LOGIN_SUCESSO</option><option>PAGINA_ACESSADA</option><option>ACAO_API</option><option>ERRO_API</option><option>ERRO_CONEXAO</option><option>ERRO_CLIENTE</option></select></label><button class="btn-page" onclick="ftAuditoriaPesquisar()">PESQUISAR</button></div><div id="audResultado" class="state-card" style="margin-top:14px">Escolha os filtros e pesquise. O sistema consulta os dados somente quando solicitado.</div></section></div>`;
+    }
+    async function ftAuditoriaPesquisar() {
+      const box=document.getElementById('audResultado'); if(!box)return;
+      box.textContent='Consultando registros…';
+      try {
+        const resp=await chamarApi('auditoria_sistema_consultar',{inicio:document.getElementById('audInicio').value,fim:document.getElementById('audFim').value,re:document.getElementById('audRe').value,evento:document.getElementById('audEvento').value},{semCache:true});
+        if(!resp||!resp.ok)throw new Error(resp?.erro||'Falha na consulta.');
+        const eventos=resp.dados?.eventos||[];
+        const cab=['Data e hora','RE','Policial','Perfil','Evento','Módulo / página','Ação','Resultado','IP','Localização','Fonte'];
+        const linhas=eventos.map(x=>[new Date(x.dataHora).toLocaleString('pt-BR'),x.re,x.nome,x.perfil,x.evento,[x.modulo,x.pagina].filter(Boolean).join(' / '),x.acao,x.resultado,x.ip,x.localizacao,x.origem]);
+        const esc=v=>escapar(String(v??'—'));
+        const tabela=`<div style="overflow:auto;margin-top:12px"><table class="data-table" style="min-width:1200px;width:100%"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${linhas.length?linhas.map(l=>`<tr>${l.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="11">Nenhum registro encontrado no período.</td></tr>`}</tbody></table></div>`;
+        box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><strong>${eventos.length} registro(s) carregado(s)</strong><button class="btn-page" onclick="ftAuditoriaImprimir()">IMPRIMIR / SALVAR PDF</button></div>${tabela}<p class="muted" style="margin-top:12px">${esc(resp.dados?.retencao||'')}</p>`;
+        window.__FT_AUDITORIA_IMPRESSAO={cab,linhas,gerado:new Date().toLocaleString('pt-BR')};
+      } catch(e) {box.textContent=e.message||'Não foi possível consultar a auditoria.';}
+    }
+    function ftAuditoriaImprimir() {
+      const d=window.__FT_AUDITORIA_IMPRESSAO;if(!d)return;
+      const win=window.open('','_blank');if(!win)return;
+      const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Auditoria do Sistema</title><style>@page{size:A4 landscape;margin:10mm}body{font:9px Arial,sans-serif;color:#17202a}h1{font-size:18px}p{color:#475569}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #aab4bd;padding:4px;text-align:left;overflow-wrap:anywhere;vertical-align:top}th{background:#374247;color:white}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style><h1>Auditoria do Sistema — App FT</h1><p>Gerado em ${esc(d.gerado)} · Relatório informativo dos registros encontrados.</p><table><thead><tr>${d.cab.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${d.linhas.map(l=>`<tr>${l.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></html>`);
+      win.document.close();
     }
 
     function abrirGestaoCiaFt() {
@@ -20506,7 +20552,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
     function acaoApiSomenteLeitura(action) {
       const acao = normalizarTexto(action || '').replace(/[^A-Z0-9]/g, '');
-      return acao === 'LOGIN' || acao === 'PING' || acao === 'VERIFICARCONTROLEFOLGAS' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS','LISTARESCALASCIAFTHISTORICO'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
+      return acao === 'LOGIN' || acao === 'PING' || acao === 'AUDITORIAEMITIRTICKET' || acao === 'AUDITORIASISTEMACONSULTAR' || acao === 'VERIFICARCONTROLEFOLGAS' || ['ESPACOPELDADOS','ESPACOPELSALDO','ESPACOPELRESENHA','FOLGACOMPGESTAO','FCADMDADOS','OCORRENCIASINDICES','OCORRENCIASPAFSTATUS','LISTARESCALASCIAFTHISTORICO'].includes(acao) || acao.indexOf('DADOS') === 0 || acao.indexOf('CONSULT') === 0 || acao.indexOf('HISTORICO') === 0 || acao.indexOf('BAIXAR') === 0 || acao.indexOf('GERARPDF') === 0;
     }
 
 
@@ -20523,12 +20569,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       APP.sessaoApi = null;
       APP.sessaoExpiraEm = 0;
+      APP.auditTicket = null;
+      APP.auditTicketExpiraEm = 0;
       APP.renovacaoSessao = chamarApi('login', APP.credenciais, { semRenovar: true, semCache: true })
         .then(function(resp) {
           if (!resp || !resp.ok || !resp.dados || !resp.dados.sessaoToken) {
             throw new Error(resp && resp.erro ? resp.erro : 'Não foi possível renovar a sessão.');
           }
           APP.sessaoApi = resp.dados.sessaoToken;
+          if (resp.dados.auditTicket) { APP.auditTicket = resp.dados.auditTicket; APP.auditTicketExpiraEm = Date.now() + 10 * 60 * 1000; }
           APP.sessaoExpiraEm = Number(resp.dados.sessaoExpiraEm || 0);
           APP.usuario = resp.dados.usuario || APP.usuario;
           APP.menus = resp.dados.menus || APP.menus;
@@ -20631,6 +20680,27 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
 
+    function ftAuditoriaIdRequisicao() {
+      try { return crypto.randomUUID(); } catch (_) { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}); }
+    }
+    function ftAuditoriaEnviar(ticket,dados) {
+      if(!ticket)return;
+      const anon='sb_publishable_cqG2KMMDzLsFBGXaA2WgFA_wxis7-29';
+      fetch(APP.auditEndpoint,{method:'POST',mode:'cors',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json','apikey':anon},body:JSON.stringify(Object.assign({ticket,request_id:ftAuditoriaIdRequisicao(),modulo:'',pagina:'',acao:'',resultado:'',detalhe:''},dados||{}))}).catch(()=>{});
+    }
+    function ftAuditoriaRegistrarEvento(evento,dados) {
+      if(!APP.usuario)return;
+      const enviar=t=>ftAuditoriaEnviar(t,Object.assign({evento},dados||{}));
+      if(APP.auditTicket&&APP.auditTicketExpiraEm>Date.now()+30000){enviar(APP.auditTicket);return;}
+      // Emissão e registro ocorrem em segundo plano e não atrasam a tela/ação original.
+      chamarApi('auditoria_emitir_ticket',{}, {semCache:true}).then(r=>{
+        if(!r?.ok||!r.dados?.ticket)return;
+        APP.auditTicket=r.dados.ticket;APP.auditEndpoint=r.dados.endpoint||APP.auditEndpoint;APP.auditTicketExpiraEm=Date.now()+10*60*1000;enviar(APP.auditTicket);
+      }).catch(()=>{});
+    }
+    window.addEventListener('error',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.message||'Erro JavaScript').slice(0,220)});});
+    window.addEventListener('unhandledrejection',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.reason?.message||e.reason||'Falha assíncrona').slice(0,220)});});
+
     function chamarApi(action, params, opcoes) {
       params = params || {};
       opcoes = opcoes || {};
@@ -20697,9 +20767,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             return chamarApi(action, paramsOriginais, { semRenovar: true, semCache: opcoes.semCache });
           });
         }
+        if (APP.usuario && !['LOGIN','PING','AUDITORIAEMITIRTICKET','AUDITORIASISTEMACONSULTAR'].includes(acaoNormalizada) && (!somenteLeitura || (resp && !resp.ok))) {
+          ftAuditoriaRegistrarEvento(resp && resp.ok ? 'ACAO_API' : 'ERRO_API',{modulo:'API',pagina:document.title||'',acao:String(action||'').slice(0,100),resultado:resp&&resp.ok?'OK':'FALHA',detalhe:resp&&!resp.ok?String(resp.erro||'').slice(0,200):''});
+        }
         if (podeCache && resp && resp.ok) APP.apiCache[chave] = { resp: resp, expiraEm: Date.now() + 90000 };
         if (!somenteLeitura && resp && resp.ok) APP.apiCache = {};
         return resp;
+      }).catch(function(erro) {
+        if (APP.usuario && !['LOGIN','PING','AUDITORIAEMITIRTICKET','AUDITORIASISTEMACONSULTAR'].includes(acaoNormalizada)) ftAuditoriaRegistrarEvento('ERRO_CONEXAO',{modulo:'API',pagina:document.title||'',acao:String(action||'').slice(0,100),resultado:'SEM_RESPOSTA',detalhe:String(erro&&erro.message||'Falha de conexão').slice(0,200)});
+        throw erro;
       }).finally(function() {
         if (somenteLeitura) delete APP.apiChamadasPendentes[chave];
       });
