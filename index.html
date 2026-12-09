@@ -8972,16 +8972,18 @@ async function epBuscarResenhaFt(pel,data){
  // Consulta a rota própria da resenha: ela retorna as ausências de todo o Pel.
  // espaco_pel_dados é escopada por perfil/RE e pode ocultar a folga de um colega.
  const [folgas,ds,afastamentos]=await Promise.allSettled([ocFtApi('espaco_pel_resenha',{pel,data}),rpcPlanoFerias('ft_ds_resenha_v142',{p_pel:pel,p_data:data}),rpcPlanoFerias('ft_afastamentos_resenha_v1',{p_pel:pel,p_data:data})]);
- if(folgas.status!=='fulfilled')throw folgas.reason;
- if(afastamentos.status!=='fulfilled')throw afastamentos.reason;
- if(!Array.isArray(folgas.value.itens))throw Error('O servidor não retornou as folgas e dispensas do Pel. A equipe foi bloqueada para evitar empenho indevido.');
- if(!Array.isArray(afastamentos.value))throw Error('O servidor não retornou os afastamentos cadastrados. A resenha foi bloqueada para evitar empenho indevido.');
+ if(folgas.status!=='fulfilled')throw new Error('Não foi possível confirmar as folgas aprovadas no Espaço do Pel: '+(folgas.reason?.message||folgas.reason));
+ if(ds.status!=='fulfilled')throw new Error('Não foi possível confirmar as dispensas (DS) autorizadas: '+(ds.reason?.message||ds.reason));
+ if(afastamentos.status!=='fulfilled')throw new Error('Não foi possível confirmar os afastamentos cadastrados: '+(afastamentos.reason?.message||afastamentos.reason));
+ if(!Array.isArray(folgas.value.itens))throw Error('O servidor não retornou a lista de folgas do Espaço do Pel. A resenha ficou bloqueada para não omitir policial.');
+ if(!Array.isArray(ds.value))throw Error('O servidor retornou uma resposta inválida para as dispensas (DS). A resenha ficou bloqueada para não omitir policial.');
+ if(!Array.isArray(afastamentos.value))throw Error('O servidor não retornou a lista de afastamentos. A resenha ficou bloqueada para não omitir policial.');
  const bloqueiosEquipe=Array.isArray(folgas.value.bloqueiosEquipe)?folgas.value.bloqueiosEquipe:[];
  const ausencias=ftMesclarFeriasLegadasResenha147(afastamentos.value,pel,data);
  // O RPC de afastamentos já retorna as férias do PAF junto com LP, LTS,
  // Conval e demais afastamentos. O endpoint de folgas não contém a chave ferias.
  const ferias=ausencias.filter(x=>normalizarTexto(x.tipo||'')==='FERIAS'||normalizarTexto(x.rotulo||'')==='FERIAS');
- return {itens:[...(ds.status==='fulfilled'?ds.value:[]),...folgas.value.itens],afastamentos:ausencias,bloqueiosEquipe,ferias,semDS:ds.status!=='fulfilled'};
+ return {itens:[...ds.value,...folgas.value.itens],afastamentos:ausencias,bloqueiosEquipe,ferias,semDS:false};
 }
 async function epPreviaResenhaFt(){
  const gestorDisponibilidade=epGestorClienteFt()&&!APP.resenhaEdicao;
@@ -9013,7 +9015,7 @@ async function epPreviaResenhaFt(){
   folgas.innerHTML=(r.semDS?'<p>DS automática indisponível. Confira e lance manualmente, se necessário.</p>':'')+
    (linhasFolga.length?'<ul>'+linhasFolga.join('')+'</ul>':'<p>'+(r.semDS?'Nenhuma folga automática encontrada.':'Nenhuma folga ou dispensa automática encontrada.')+'</p>');
   let cursos=[],erroCursos='';
-  try{cursos=await cursosBuscarResenhaFt(pel,data);}catch(e){erroCursos=e.message||'Falha ao consultar cursos';if(gestorDisponibilidade)throw e;}
+  try{cursos=await cursosBuscarResenhaFt(pel,data);}catch(e){erroCursos=e.message||'Falha ao consultar cursos';throw new Error('Não foi possível confirmar os cursos cadastrados. A lista de seleção foi bloqueada para evitar empenho indevido. '+erroCursos);}
   if(!atual())return;
   if(!APP.resenhaEdicao){
    const efetivo=(APP.dadosResenha?.efetivoCadastro||APP.dadosResenha?.efetivoAtivo||[]);
@@ -9043,6 +9045,7 @@ async function epPreviaResenhaFt(){
     for(const fonte of ausentesPorFonte)fonte.forEach(re=>ausentes.add(re));
    }else{
     (r.itens||[]).concat(r.bloqueiosEquipe||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
+    (cursos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
     (r.afastamentos||[]).concat(r.ferias||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
    }
    const erroDisponibilidade=r.semDS?'Dispensas automáticas não confirmadas':erroCursos?'Cursos não confirmados':(!Array.isArray(r.ferias)?'Férias não confirmadas':'');
@@ -9051,7 +9054,7 @@ async function epPreviaResenhaFt(){
   const painelCursos=document.getElementById('cursosPreviaResenhaFt');if(painelCursos&&painelCursos.isConnected)painelCursos.innerHTML=erroCursos?'<p>Não foi possível confirmar os cursos. Verifique antes de enviar.</p>':cursos.length?'<ul>'+cursos.map(c=>'<li>'+escapar(c.nome)+' · Curso</li>').join('')+'</ul>':'Nenhum curso para este pelotão e data.';
   const efetivoAlvo=(APP.dadosResenha?.efetivoCadastro||APP.dadosResenha?.efetivoAtivo||[]);
   const ausentesDoPel=new Set();
-  (r.itens||[]).concat(r.afastamentos||[],Array.isArray(r.ferias)?r.ferias:[],cursos||[]).forEach(x=>{
+  (r.itens||[]).concat(r.bloqueiosEquipe||[],r.afastamentos||[],Array.isArray(r.ferias)?r.ferias:[],cursos||[]).forEach(x=>{
    const re=epPessoaPafReFt(x,efetivoAlvo);if(re)ausentesDoPel.add(re);
   });
   let erroAusencias=r.semDS?'Dispensas automáticas não confirmadas':erroCursos?'Cursos não confirmados':'';
@@ -9064,6 +9067,7 @@ async function epPreviaResenhaFt(){
    }else erroAusencias='Férias não confirmadas';
   }
   EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:erroAusencias,re:ausentesDoPel};
+  if(APP.resenhaEdicao)epAplicarListaEdicaoResenhaFt();
   atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
   if(r.ferias===null){
    ferias.textContent='O servidor não retornou a lista de férias. Confira se a Etapa 2 foi publicada no Apps Script.';
@@ -9076,6 +9080,7 @@ async function epPreviaResenhaFt(){
  }catch(err){
   if(!atual())return;
   EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:err.message||'Falha ao consultar ausências',re:new Set()};
+  if(APP.resenhaEdicao)epAplicarListaEdicaoResenhaFt();
   atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
   if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:false,erro:'Afastamentos não conferidos',ausentes:new Set()};epAplicarListaGestorResenhaFt({erro:err.message||'falha na consulta'});}
   if(gestorDisponibilidade){const pc=document.getElementById('cursosPreviaResenhaFt');if(pc)pc.textContent='Não foi possível confirmar os cursos. A lista de equipes foi bloqueada.';}
@@ -9102,8 +9107,8 @@ function cursosMesclarResenhaFt(payload,cursos){
  for(const c of cursos){
   const re=epChaveReFt(c.re);
   if(!re)continue;
-  if(itens.some(i=>['FT','ROCAM'].includes(i.tipo)&&epChaveReFt(i.valorTecnico)===re))
-   throw Error(c.nome+' consta em equipe e está em curso na data. Retire-o da equipe antes de enviar.');
+  if(itens.some(i=>(['FT','ROCAM'].includes(i.tipo)||i.tipo==='DISPOSICAO_CIA_FT'&&normalizarTexto(i.campo)==='POLICIAL')&&epChaveReFt(i.valorTecnico)===re))
+   throw Error(c.nome+' está empenhado ou à disposição e consta em curso na data. Confira a situação antes de enviar.');
   if(existentes.has(re))continue;
   n++;
   itens.push({tipo:'AFASTAMENTO',grupo:String(n),campo:'Policial',valor:c.nome,valorTecnico:c.re,origemCursoAuto:true},
@@ -9127,8 +9132,8 @@ function afastamentosMesclarResenhaFt(payload,afastamentos){
  for(const a of afastamentos||[]){
   const re=epChaveReFt(a.re),rotulo=String(a.rotulo||''),codigo=String(a.tipo||'');
   if(!re||!rotulo)continue;
-  if(itens.some(i=>['FT','ROCAM'].includes(i.tipo)&&epChaveReFt(i.valorTecnico)===re))
-   throw Error(a.nome+' consta em equipe e também está em '+rotulo+' na data. Retire-o da equipe antes de enviar.');
+  if(itens.some(i=>(['FT','ROCAM'].includes(i.tipo)||i.tipo==='DISPOSICAO_CIA_FT'&&normalizarTexto(i.campo)==='POLICIAL')&&epChaveReFt(i.valorTecnico)===re))
+   throw Error(a.nome+' está empenhado ou à disposição e também consta em '+rotulo+' na data. Confira a situação antes de enviar.');
   if(existentes.has(re)){
    const t=existentes.get(re),atualCodigo=normalizarTexto(t.valorTecnico||''),atualRotulo=normalizarTexto(t.valor||'');
    if(atualCodigo!==normalizarTexto(codigo)&&atualRotulo!==normalizarTexto(rotulo))
@@ -9184,7 +9189,7 @@ function epMesclarResenhaFt(payload,auto){
  for(const a of auto){
   const re=epChaveReFt(a.re),tipo=epTiposFt[a.tipo];
   if(!re||!tipo)continue;
-  const escalado=itens.some(i=>['FT','ROCAM'].includes(i.tipo)&&epChaveReFt(i.valorTecnico)===re);
+  const escalado=itens.some(i=>(['FT','ROCAM'].includes(i.tipo)||i.tipo==='DISPOSICAO_CIA_FT'&&normalizarTexto(i.campo)==='POLICIAL')&&epChaveReFt(i.valorTecnico)===re);
   if(escalado)throw Error(a.nome+' consta em equipe e também tem '+tipo+' na data.');
   if(existe.has(re)){
    if(existe.get(re)!==normalizarTexto(tipo))throw Error(a.nome+' tem uma ausência de outro tipo lançada. Confira as folgas e dispensas.');
@@ -16249,10 +16254,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       form.querySelectorAll('.pm-select').forEach(sel=>{
         const tipo=sel.closest('[data-tipo]')?.dataset.tipo||'';
         let base=cadastro,origemPermitida=origens;
-        if(tipo==='FT')base=epGestorClienteFt()?(dados.efetivoCadastro||dados.efetivoAtivo||[]):(dados.efetivoFt||[]);
-        else if(tipo==='ROCAM')base=epGestorClienteFt()?(dados.efetivoCadastro||dados.efetivoAtivo||[]):(dados.efetivoRocam||[]);
+        if(tipo==='FT'||tipo==='ROCAM')base=dados.efetivoCadastro||dados.efetivoAtivo||[];
         else if(tipo==='DISPOSICAO_CIA_FT'){
-          base=dados.efetivoFt||cadastro;
+          base=cadastro;
           origemPermitida=[pel].filter(Boolean);
         }
         if(!pel||!origemPermitida.length){
@@ -16260,18 +16264,46 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           return;
         }
         if(indisponivel){epRenderSelectResenhaGestorFt(sel,[],placeholder,true);return;}
-        const lista=base.filter(pm=>origemPermitida.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re)));
+        const lista=base.filter(pm=>{
+          const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
+          const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
+          return elegivel&&pm.ativo!==false&&pm.operacional!==false&&origemPermitida.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
+        });
         epRenderSelectResenhaGestorFt(sel,lista,lista.length?'Selecione policial':'Nenhum policial disponível',false);
       });
       if(opcoes?.erro){const painel=document.getElementById('epPreviaResenha');if(painel&&!painel.textContent.includes(opcoes.erro))painel.insertAdjacentHTML('beforeend','<p><strong>Disponibilidade não confirmada:</strong> '+escapar(opcoes.erro)+'</p>');}
+    }
+
+    function epAplicarListaEdicaoResenhaFt(){
+      const form=document.getElementById('formResenhaEscala');if(!form)return;
+      const dados=APP.dadosResenha||{},pel=epChavePelResenhaFt(document.getElementById('resenhaPelotao')?.value||''),st=EP_RESENHA_AUTO_AUSENTES;
+      const base=dados.efetivoCadastro||dados.efetivoAtivo||[];
+      form.querySelectorAll('.pm-select').forEach(sel=>{
+        const tipo=sel.closest('[data-tipo]')?.dataset.tipo||'';
+        const anterior=sel.value;
+        const indisponivel=st.carregando||st.pel!==pel||st.data!==document.getElementById('resenhaDataEscala')?.value||!!st.erro;
+        const lista=indisponivel?[]:base.filter(pm=>{
+          const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
+          const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
+          return elegivel&&pm.ativo!==false&&pm.operacional!==false&&(tipo!=='DISPOSICAO_CIA_FT'||epChavePelResenhaFt(pm.pelotao)===pel)&&!st.re.has(epChaveReGestorFt(pm.re));
+        });
+        epRenderSelectResenhaGestorFt(sel,lista,indisponivel?'Disponibilidade não confirmada':lista.length?'Selecione policial':'Nenhum policial disponível',indisponivel);
+        if(anterior&&lista.some(pm=>epChaveReGestorFt(pm.re)===epChaveReGestorFt(anterior)))sel.value=anterior;
+      });
     }
 
     function optionsPms(tipo) {
       const dados = APP.dadosResenha || {};
       if(APP.resenhaEdicao){
         const pelEdicao=epChavePelResenhaFt(document.getElementById('resenhaPelotao')?.value||'');
-        let listaEdicao=tipo==='FT'?(dados.efetivoFt||[]):tipo==='ROCAM'?(dados.efetivoRocam||[]):(dados.efetivoCadastro||dados.efetivoAtivo||[]);
-        if(tipo==='DISPOSICAO_CIA_FT')listaEdicao=listaEdicao.filter(pm=>epChavePelResenhaFt(pm.pelotao)===pelEdicao);
+        let listaEdicao=dados.efetivoCadastro||dados.efetivoAtivo||[];
+        listaEdicao=listaEdicao.filter(pm=>{
+          const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
+          const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
+          const pelValido=tipo==='DISPOSICAO_CIA_FT'?epChavePelResenhaFt(pm.pelotao)===pelEdicao:true;
+          const indisponivel=EP_RESENHA_AUTO_AUSENTES.pel===pelEdicao&&EP_RESENHA_AUTO_AUSENTES.data===document.getElementById('resenhaDataEscala')?.value&&EP_RESENHA_AUTO_AUSENTES.re.has(epChaveReGestorFt(pm.re));
+          return elegivel&&pelValido&&pm.ativo!==false&&pm.operacional!==false&&!indisponivel;
+        });
         return '<option value="">Selecione</option>'+listaEdicao.map(pm=>`<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`).join('');
       }
       const st=EP_RESENHA_GESTOR_DISP;
@@ -16281,14 +16313,17 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if(st.carregando)return '<option value="">Verificando disponibilidade…</option>';
       if(st.erro)return '<option value="">Disponibilidade não confirmada</option>';
       let lista=[];
-      if(tipo==='FT')lista=epGestorClienteFt()?(dados.efetivoCadastro||dados.efetivoAtivo||[]):(dados.efetivoFt||[]);
-      else if(tipo==='ROCAM')lista=epGestorClienteFt()?(dados.efetivoCadastro||dados.efetivoAtivo||[]):(dados.efetivoRocam||[]);
+      if(tipo==='FT'||tipo==='ROCAM')lista=dados.efetivoCadastro||dados.efetivoAtivo||[];
       else if(tipo==='DISPOSICAO_CIA_FT'){
-        lista=dados.efetivoFt||dados.efetivoCadastro||dados.efetivoAtivo||[];
+        lista=dados.efetivoCadastro||dados.efetivoAtivo||[];
         lista=lista.filter(pm=>epChavePelResenhaFt(pm.pelotao)===pel);
       }else lista=dados.efetivoCadastro||dados.efetivoAtivo||[];
       const permitted=tipo==='DISPOSICAO_CIA_FT'?[pel].filter(Boolean):origens;
-      lista=lista.filter(pm=>permitted.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re)));
+      lista=lista.filter(pm=>{
+        const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
+        const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
+        return elegivel&&pm.ativo!==false&&pm.operacional!==false&&permitted.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
+      });
       return '<option value="">'+(lista.length?'Selecione':'Nenhum policial disponível')+'</option>' + lista.map(function(pm) {
         return `<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`;
       }).join('');
@@ -16735,16 +16770,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
       Promise.resolve().then(async function(){
         if(!payload.pelotao||!payload.dataEscala)throw new Error('Informe o pelotão e a data da escala.');
-        const [integracao,consultaCursos]=await Promise.all([
+        const [integracao,cursosConfirmados]=await Promise.all([
           epBuscarResenhaFt(payload.pelotao,payload.dataEscala),
-          cursosBuscarResenhaFt(payload.pelotao,payload.dataEscala).then(itens=>({itens}),()=>({falhou:true}))
+          cursosBuscarResenhaFt(payload.pelotao,payload.dataEscala)
         ]);
         if(!form?.isConnected)return null;
-        if(integracao.semDS&&!await confirmarToastFt('DS AUTOMÁTICA INDISPONÍVEL','Confirma o envio depois de conferir as dispensas manualmente?'))return null;
-        if(consultaCursos.falhou&&!await confirmarToastFt('CURSOS INDISPONÍVEIS','Confirma que já conferiu e lançou manualmente os afastamentos por curso, se houver?'))return null;
+        if(!Array.isArray(cursosConfirmados))throw new Error('Não foi possível confirmar os cursos cadastrados. Nenhum envio foi feito. Atualize a resenha e tente novamente.');
         if(!form.isConnected||payload.pelotao!==document.getElementById('resenhaPelotao').value||payload.dataEscala!==document.getElementById('resenhaDataEscala').value)return null;
         epMesclarResenhaFt(payload,integracao.itens);
-        cursosMesclarResenhaFt(payload,consultaCursos.itens||[]);
+        cursosMesclarResenhaFt(payload,cursosConfirmados);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
         return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
