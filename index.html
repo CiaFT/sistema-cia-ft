@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.4.9 — AGENDA SEMANAL NA HOME
+SISTEMA CIA FT — PORTAL GITHUB V1.5.0 — AGENDA SEMANAL NA HOME
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.4.9 — AGENDA SEMANAL NA PÁGINA INICIAL
+VERSÃO V1.5.0 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão atualizada para V1.4.9 por determinação expressa do responsável.
+- Versão atualizada para V1.5.0 por determinação expressa do responsável.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -52,8 +52,8 @@ Banco de dados: Google Sheets.
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="cia-ft-build" content="FT-V138-20261006-GRAVACAO-CONFIAVEL-R7">
-  <title>Portal Força Tática • V1.4.9</title>
+  <meta name="cia-ft-build" content="FT-V150-20261209-ELABORACAO-ESCALA">
+  <title>Portal Força Tática • V1.5.0</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7542,12 +7542,12 @@ Banco de dados: Google Sheets.
 
         <div class="field">
           <label for="loginRE">RE sem dígito</label>
-          <input id="loginRE" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Ex.: 120566" oninput="this.value=this.value.replace(/\\D/g,'')">
+          <input id="loginRE" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Ex.: 120566" oninput="this.value=this.value.replace(/\D/g,'')">
         </div>
 
         <div class="field">
           <label for="loginSenha">Senha</label>
-          <input id="loginSenha" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="Digite sua senha" oninput="this.value=this.value.replace(/\\D/g,'')">
+          <input id="loginSenha" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" placeholder="Digite sua senha" oninput="this.value=this.value.replace(/\D/g,'')">
         </div>
 
         <button id="btnLogin" class="btn" onclick="fazerLogin()">ENTRAR</button>
@@ -7556,7 +7556,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.4.9
+          Portal Força Tática • V1.5.0
         </div>
       </main>
 
@@ -8354,7 +8354,7 @@ async function dsDetalharFt(id){
                 ${dadosAccordionTitulo('ALTERAÇÃO DE SENHA DO APP', 'secSenhaApp')}
                 <div class="dados-accordion-body">
                   <div class="senha-app-box">
-                    <input id="novaSenhaApp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)">
+                    <input id="novaSenhaApp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                     <button id="btnMudarSenhaApp" class="btn-primary-soft" onclick="mudarSenhaApp()">MUDAR SENHA APP</button>
                   </div>
                 </div>
@@ -9286,6 +9286,7 @@ function epMesclarResenhaFt(payload,auto){
         CONSULTAS_P4: { arquivo:'./icone-consultas-p4.png?v=138-paginas-r1', alt:'' },
         PAINEL_ADMINISTRATIVO: { arquivo: './icone-painel-administrativo.png?v=1211-ft1408r1', alt: 'Painel Administrativo' },
         AUDITORIA_SISTEMA: { arquivo: './icone-auditoria-sistema.webp?v=148-auditoria', alt: 'Auditoria do Sistema' },
+        ELABORACAO_ESCALA: { arquivo: './icone-escalas-cia-ft.png?v=150-elaboracao-escala', alt: 'Elaboração de Escala' },
         CONSULTA_EFETIVO: { arquivo: './icone-consulta-efetivo.png?v=1211-ft1408r1', alt: 'Consulta Efetivo' },
         RESENHA_DE_ESCALAS: { arquivo: './icone-resenha-de-escalas.png?v=1211-ft1408r1', alt: 'Resenha de Escalas' },
         ESCALAS_ADM: { arquivo: './icone-escalas-adm.png?v=1211-ft1408r1', alt: 'Escalas ADM' },
@@ -9393,6 +9394,7 @@ function epMesclarResenhaFt(payload,auto){
       const modulo = normalizarModuloCliente(id);
       ftAuditoriaRegistrarEvento('PAGINA_ACESSADA',{modulo:modulo,pagina:modulo,resultado:'ABERTA'});
       if (modulo === 'AUDITORIA_SISTEMA') { abrirAuditoriaSistemaFt(); return; }
+      if (modulo === 'ELABORACAO_ESCALA') { abrirElaboracaoEscalaFt(); return; }
       if (modulo === 'CURSOS_CIA_FT') { abrirCursosFt(); return; }
       if (modulo === 'OPERACOES_CIA_FT') { abrirOperacoesCiaFt(); return; }
       if (modulo === 'AFASTAMENTOS_CIA_FT') { abrirAfastamentosFt(); return; }
@@ -13463,6 +13465,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       return [
         [quadroEfetivoPerfilFt(), 'QUADRO_EFETIVO','QUADRO DE EFETIVO','Consulte o efetivo da Companhia e a disponibilidade registrada.'],
         [usuarioTemPermissaoCliente('ESCALAS_ADM','visualizar'), 'ESCALAS_ADM','ESCALAS ADM','Preencha ou consulte a escala administrativa semanal.'],
+        [podeAcessarElaboracaoEscalaFt(), 'ELABORACAO_ESCALA','ELABORAÇÃO DE ESCALA','Monte, confira e gere a escala de serviço da Cia FT.'],
         [painel, 'CONTROLE_FREQUENCIA','CONTROLE DE FREQUÊNCIA','Lançamento, conferência e fechamento mensal.'],
         [painel, 'CONTROLE_FOLGAS','CONTROLE DE FOLGAS','Acompanhe dias trabalhados e saldos de folgas.'],
         [painel, 'ROTINAS_ADMINISTRATIVAS','ROTINAS ADMINISTRATIVAS','Acompanhe as tarefas e os prazos da administração.'],
@@ -13508,6 +13511,142 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Auditoria do Sistema</title><style>@page{size:A4 landscape;margin:10mm}body{font:9px Arial,sans-serif;color:#17202a}h1{font-size:18px}p{color:#475569}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #aab4bd;padding:4px;text-align:left;overflow-wrap:anywhere;vertical-align:top}th{background:#374247;color:white}thead{display:table-header-group}tr{break-inside:avoid}@media print{button{display:none}}</style><h1>Auditoria do Sistema — App FT</h1><p>Gerado em ${esc(d.gerado)} · Relatório informativo dos registros encontrados.</p><table><thead><tr>${d.cab.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${d.linhas.map(l=>`<tr>${l.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></html>`);
       win.document.close();
     }
+
+    function podeAcessarElaboracaoEscalaFt(){
+      const p=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      return /^(AUX_ADM(?:_FT)?|AUXILIAR_ADM_FT|AUXILIAR_ADMINISTRATIVO|ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|CMT_CIA(?:_FT)?|COMANDANTE_CIA(?:_FT)?|COMANDANTE_DE_CIA|GESTOR(?:_FT|_TEC_FT|_TECNICO_FT|_TECNICO)?|ADM_GERAL|ADMINISTRADOR_GERAL|ACESSO_TOTAL)$/.test(p);
+    }
+
+    function abrirElaboracaoEscalaFt(){
+      if(!APP.usuario||!podeAcessarElaboracaoEscalaFt())return abrirAcessoNegado('Elaboração de Escala');
+      window.scrollTo(0,0);
+      const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
+      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Selecione a data, confira os dados integrados do App FT e ajuste manualmente o que for necessário.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS DO APP</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF PARA IMPRESSÃO</button></div><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Escolha a data e carregue os dados do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
+      const dataEl=document.getElementById('elabDataFt'),msg=document.getElementById('elabAvisoFt'),editor=document.getElementById('elabEditorFt');
+      const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt');
+      let formData=null,sourceData=null,opsEscala=[];
+      const esc=v=>escapar(String(v??''));
+      const safeDate=v=>String(v||'').slice(0,10);
+      const asArray=v=>Array.isArray(v)?v:[];
+      const labelDate=iso=>iso?String(iso).split('-').reverse().join('/'):'—';
+      const parsePayload=r=>{if(r&&r.payload&&typeof r.payload==='object')return r.payload;try{return JSON.parse(r?.payload||'{}')}catch(e){return {}}};
+      const lines=(v)=>asArray(v).filter(Boolean).join('\n');
+      const put=(k,v)=>{formData[k]=String(v??'');};
+      function setField(k,v){const el=editor.querySelector('[data-field="'+k+'"]');if(el)el.value=String(v??'');}
+      function collect(){
+        if(!formData)return;
+        editor.querySelectorAll('[data-field]').forEach(el=>formData[el.dataset.field]=el.value);
+        const alertas=(formData.alertas||[]).filter(x=>!String(x).startsWith('Divergência de horário da operação:'));
+        const horas=t=>[...String(t||'').matchAll(/(?:^|\D)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g)].map(m=>Number(m[1])*60+Number(m[2]));
+        for(const op of opsEscala){
+          const hora=String(op.hora_apresentacao||'').trim(); if(!/^([01]?\d|2[0-3]):[0-5]\d$/.test(hora))continue;
+          const modalidade=String(op.modalidade||'').toUpperCase();
+          const alvos=[]; if(/TATICO|TÁTICO|AMBOS/.test(modalidade))alvos.push(['Tático',formData.tatico]); if(/ROCAM|AMBOS/.test(modalidade))alvos.push(['ROCAM',formData.rocam]);
+          for(const [nome,texto] of alvos){const encontrados=horas(texto);if(encontrados.some(min=>min!==Number(hora.slice(0,2))*60+Number(hora.slice(3,5))))alertas.push(`Divergência de horário da operação: ${op.nome||'Operação'} inicia às ${hora}; confira o horário da escala de ${nome}.`);}
+        }
+        formData.alertas=[...new Set(alertas)];
+        const box=editor.querySelector('.state-card');
+        if(box){const title=box.querySelector('strong:nth-of-type(2)');const ul=box.querySelector('ul');
+          if(formData.alertas.length){if(!title){const h=document.createElement('strong');h.textContent='Alertas para conferência (não bloqueiam a edição)';box.appendChild(h);}let list=box.querySelector('ul');if(!list){list=document.createElement('ul');box.appendChild(list);}list.innerHTML=formData.alertas.map(x=>'<li>'+esc(x)+'</li>').join('');}
+          else if(title){title.remove();ul?.remove();}
+        }
+      }
+      function renderEditor(){
+        if(!formData)return;
+        const section=(title,fields)=>`<section class="modal-card" style="margin-top:12px"><h2>${title}</h2><div class="elab-grid">${fields.map(([id,label,wide])=>`<label class="${wide?'wide':''}">${label}<textarea data-field="${id}" rows="${wide?4:2}">${esc(formData[id]||'')}</textarea></label>`).join('')}</div></section>`;
+        editor.innerHTML=`<style>.elab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.elab-grid label{display:grid;gap:5px;font-weight:800;font-size:12px;color:#43566b}.elab-grid .wide{grid-column:1/-1}.elab-grid textarea{width:100%;min-height:62px;border:1px solid #d4dbe0;border-radius:9px;padding:9px;font:13px system-ui;resize:vertical}@media(max-width:700px){.elab-grid{grid-template-columns:1fr}.elab-grid .wide{grid-column:auto}}</style>
+          <div class="state-card" style="margin-top:12px"><strong>Fontes consultadas no App Cia FT</strong><p>${esc((formData.fontes||[]).join(' · ')||'Nenhuma fonte confirmada.')}</p>${(formData.alertas||[]).length?'<strong>Alertas para conferência (não bloqueiam a edição)</strong><ul>'+formData.alertas.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Sem divergências automáticas identificadas nos dados consultados.</p>'}</div>
+          ${section('Identificação e efetivo',[['comando','Comandante de Cia / função',false],['efetivo','Efetivo: fixado, existente e quadro resumo',false],['administracao','Administração e horários',true]])}
+          ${section('Serviço operacional',[['tatico','Policiamento de Força Tática — equipes, viaturas, funções e horários',true],['rocam','Policiamento de ROCAM — equipes, viaturas, funções e horários',true],['demais','Demais escalas / à disposição',true],['osTatico','Ordens de Serviço para Força Tática',true],['osRocam','Ordens de Serviço para ROCAM',true],['depoimento','Depoimento / compromisso',true],['viaturas','Quadro de viaturas: descarga, reserva, baixadas e totais',true]])}
+          ${section('Afastamentos, folgas e alterações',[['afastamentos','Licenças e afastamentos',true],['folgas','Folgas por graduação / à disposição do Batalhão',true],['cursos','Cursos e estágios',true],['alteracoesTatico','Alterações Força Tática',true],['alteracoesRocam','Alterações ROCAM',true],['alteracoesAdm','Alterações Administração',true],['conferencia','Conferência / observações administrativas',true],['assinaturas','Elaborador, Enc Adm e Comandante',true]])}`;
+        editor.querySelectorAll('[data-field]').forEach(el=>el.addEventListener('input',()=>{formData[el.dataset.field]=el.value;collect();}));
+        btnSave.disabled=false;btnPdf.disabled=false;
+      }
+      function createForm(data, extra){
+        const efetivo=asArray(data.efetivo), byRe=new Map(efetivo.map(p=>[String(p.re).replace(/\D/g,''),p]));
+        const res=extra?.resenhas?.dados?.resenhas||[], teamLines={FT:[],ROCAM:[]}, absenceItems=[], folgaItems=[], assignedRE=new Set(), absenceRE=new Set(), alerts=[];
+        res.forEach(r=>{
+          const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);
+          const groups=new Map();
+          items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const key=i.tipo+'|'+String(i.grupo||'1');const g=groups.get(key)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(key,g);if(i.valorTecnico)assignedRE.add(String(i.valorTecnico).replace(/\D/g,''));}
+            if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial'){absenceItems.push(i.valor||'');if(i.valorTecnico)absenceRE.add(String(i.valorTecnico).replace(/\D/g,''));}
+            if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');
+          });
+          groups.forEach((g,key)=>{
+            const tipo=key.split('|')[0];
+            const equipe=Object.entries(g).filter(([campo])=>!/^viatura$|^moto/i.test(campo));
+            const membros=equipe.map(([campo,valor])=>`${campo}: ${valor}`).filter(Boolean);
+            const viatura=Object.entries(g).filter(([campo])=>/^viatura$|^moto/i.test(campo)).map(([campo,valor])=>`${campo}: ${valor}`).filter(Boolean);
+            const line=[...membros,...viatura].join(' · ');
+            if(line)teamLines[tipo].push(line);
+          });
+        });
+        const dia=new Date(data.data+'T12:00:00Z').getUTCDay(),keys=['dom','seg','ter','qua','qui','sex','sab'],dkey=keys[dia];
+        const adm=asArray(data.escalaAdm).map(x=>`${x.postoGrad||''} ${x.re||''} ${x.nomeGuerra||''} — ${x.funcao||'ADM'}: ${x[dkey]||'sem lançamento'}`).join('\n');
+        const autoAfast=asArray(extra?.ausenciasPel).flatMap(x=>asArray(x?.afastamentos));
+        const byAbsRe=new Set();
+        const afs=autoAfast.filter(x=>!x.cancelado&&(!x.inicio||x.inicio<=data.data)&&(!x.termino||x.termino>=data.data))
+          .filter(x=>{const re=String(x.re||'').replace(/\D/g,'');if(re&&byAbsRe.has(re))return false;if(re)byAbsRe.add(re);return true;})
+          .map(x=>{const p=byRe.get(String(x.re||'').replace(/\D/g,''))||{};return (x.rotulo||x.tipo||'Afastamento')+' · '+(p.postoGrad||x.posto||'')+' RE '+(x.re||'')+' '+(p.nomeGuerra||x.nome||'')+' · '+labelDate(x.inicio)+' a '+labelDate(x.termino)+((x.detalhe||x.observacoes)?' · '+(x.detalhe||x.observacoes):'');});
+        const autoCursos=asArray(extra?.cursosPel).filter(Array.isArray).flat();
+        const cursos=autoCursos.filter(x=>!x.inicio||(!x.termino||x.inicio<=data.data&&x.termino>=data.data)).map(x=>(x.curso||x.nome||'Curso')+' · '+(x.posto||x.postoGrad||'')+' RE '+(x.re||'')+' '+(x.policial||x.nome_guerra||x.nome||'')+' · '+labelDate(x.inicio)+' a '+labelDate(x.termino));
+        const automaticFolgas=asArray(extra?.ausenciasPel).flatMap(x=>asArray(x?.itens)).filter(i=>i&&i.tipo==='FOLGA_DISPENSA');
+        automaticFolgas.forEach(i=>{if(i.campo==='Policial'&&i.valor&&!folgaItems.includes(i.valor))folgaItems.push(i.valor);});
+        const ops=asArray(extra?.operacoes?.operacoes).filter(o=>o.data===data.data&&!o.cancelado);opsEscala=ops;
+        if(ops.length){ops.forEach(o=>alerts.push(`Operação ${o.nome||''}: ${o.modalidade||''}, revista ${o.hora_apresentacao||''} em ${o.local_revista||''}.`));}
+        const absSet=new Set([...absenceRE,...autoAfast.map(x=>String(x.re||'').replace(/\D/g,'')),...autoCursos.map(x=>String(x.re||'').replace(/\D/g,''))].filter(x=>x.length>=6));
+        assignedRE.forEach(re=>{if(absSet.has(re))alerts.push(`Possível conflito: RE ${re} aparece em equipe e em afastamento/curso. Confira antes de fechar.`);});
+        if(extra?.resenhas&&!extra.resenhas.ok)alerts.push('A fonte Resenhas não confirmou os dados: '+(extra.resenhas.erro||'verifique a consulta.'));
+        asArray(extra?.sourceErrors).forEach(x=>alerts.push('Fonte indisponível: '+x));
+        const v= data.viaturas||{};
+        const listaV=(arr)=>asArray(arr).map(x=>`${x.prefixo||x.vtr||x.identificacao||''} — ${x.situacao||x.status||x.estado||''}`).filter(x=>x!==' — ');
+        const vtext=[['Tático',listaV(v.tatico)],['ROCAM',listaV(v.rocam)],['Outras',listaV(v.outras)]].map(([a,b])=>`${a}: ${b.join(', ')||'—'}`).join('\n');
+        const saved=data.rascunho?.rascunho?.form;
+        const defaults={data:data.data,comando:'',efetivo:`Efetivo cadastrado: ${efetivo.length}\nFixado: ____ · Existente: ____\nServiço: ____ · Afastamento: ____ · Folga: ____ · Curso: ____`,administracao:adm,tatico:teamLines.FT.join('\n'),rocam:teamLines.ROCAM.join('\n'),demais:ops.map(o=>`${o.nome} — ${o.hora_apresentacao||''} · ${o.local_revista||''}`).join('\n'),osTatico:ops.filter(o=>/TATICO|AMBOS/.test(o.modalidade||'')).map(o=>`${o.os||''} — ${o.nome||''}`).join('\n'),osRocam:ops.filter(o=>/ROCAM|AMBOS/.test(o.modalidade||'')).map(o=>`${o.os||''} — ${o.nome||''}`).join('\n'),depoimento:'',viaturas:vtext,afastamentos:[...new Set([...afs,...absenceItems].filter(Boolean))].join('\n'),folgas:folgaItems.join('\n'),cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesRocam:'',alteracoesAdm:'',conferencia:'',assinaturas:'Elaborador: ____________________\nEnc. Administração: ____________________\nComandante: ____________________',alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas','Afastamentos','Cursos','Operações']};
+        formData=Object.assign(defaults,saved||{});formData.fontes=defaults.fontes;formData.alertas=alerts;renderEditor();
+      }
+      async function load(){
+        msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;
+        try{
+          const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});
+          if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar os dados da escala.');
+          const [aus1,aus2,cur1,cur2,operacoes]=await Promise.all([
+            epBuscarResenhaFt('1º PEL',dataEl.value).catch(e=>({erro:e.message||String(e)})),
+            epBuscarResenhaFt('2º PEL',dataEl.value).catch(e=>({erro:e.message||String(e)})),
+            cursosBuscarResenhaFt('1º PEL',dataEl.value).catch(e=>({erro:e.message||String(e)})),
+            cursosBuscarResenhaFt('2º PEL',dataEl.value).catch(e=>({erro:e.message||String(e)})),
+            rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)}))
+          ]);
+          sourceData=data.dados;
+          const errors=[aus1?.erro&&'Afastamentos/folgas 1º Pel: '+aus1.erro,aus2?.erro&&'Afastamentos/folgas 2º Pel: '+aus2.erro,cur1?.erro&&'Cursos 1º Pel: '+cur1.erro,cur2?.erro&&'Cursos 2º Pel: '+cur2.erro,operacoes?.erro&&'Operações: '+operacoes.erro,sourceData.resenhas?.ok===false&&'Resenhas: '+(sourceData.resenhas.erro||'consulta não confirmada')].filter(Boolean);
+          createForm(sourceData,{resenhas:sourceData.resenhas,ausenciasPel:[aus1,aus2],cursosPel:[cur1,cur2],operacoes:operacoes?.dados||operacoes,sourceErrors:errors});
+          msg.textContent=`Dados carregados para ${labelDate(sourceData.data)}. ${errors.length?'Algumas fontes não responderam; confira os alertas antes de concluir.':'Revise os dados e faça os ajustes necessários.'}`;
+        }catch(e){msg.textContent=e.message||String(e);}
+        finally{btnLoad.disabled=false;}
+      }
+      function print(){
+        collect();const win=window.open('','_blank');if(!win){msg.textContent='O navegador bloqueou a janela de impressão. Autorize pop-ups e tente novamente.';return;}
+        const escp=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const val=k=>escp(formData[k]||'').replace(/\n/g,'<br>');
+        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT — ${labelDate(formData.data)}</title><style>
+          @page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:7.5pt Arial,sans-serif;color:#111;margin:0}.page{width:100%;height:280mm;overflow:hidden;page-break-after:always;position:relative}.page:last-child{page-break-after:auto}.head{width:100%;border-collapse:collapse;height:20mm}.head td,.tbl td,.tbl th{border:.5pt solid #111;padding:2px 3px;vertical-align:middle}.head .crest{width:17mm;text-align:center;font-weight:bold;font-size:8pt}.crest img{width:15mm;height:15mm;object-fit:contain}.head .title{text-align:center;font-weight:bold}.head .date{width:26mm;text-align:center;font-weight:bold}.gray{background:#bbb;font-weight:bold;text-align:center}.light{background:#ddd;font-weight:bold;text-align:center}.tbl{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}.tbl th{background:#bbb;text-align:center;font-weight:bold}.tbl .sub{background:#ddd;text-align:center;font-weight:bold}.small{font-size:6.4pt}.two{display:grid;grid-template-columns:1fr 1fr;gap:0}.cell{border:.5pt solid #111;padding:3px;white-space:pre-wrap;min-height:6mm}.section-title{background:#aaa;border:.5pt solid #111;text-align:center;font-weight:bold;padding:2px}.fill{white-space:pre-wrap;min-height:10mm;border:.5pt solid #111;padding:3px}.signature{height:12mm;text-align:center;border:.5pt solid #111;vertical-align:bottom;font-weight:bold}.footer{text-align:center;border:.5pt solid #111;font-weight:bold;padding:3px}@media screen{body{background:#ddd}.page{background:white;width:210mm;margin:10px auto;padding:0;box-shadow:0 2px 10px #888}}
+          </style><body>
+          <div class="page"><table class="head"><tr><td rowspan="3" class="crest"><img src="./elaboracao-escala-brasao.png"></td><td class="title">POLÍCIA MILITAR DO ESTADO DE SÃO PAULO</td><td rowspan="3" class="date">São Paulo, ${labelDate(formData.data)}<br>${new Intl.DateTimeFormat('pt-BR',{weekday:'long',timeZone:'America/Sao_Paulo'}).format(new Date(formData.data+'T12:00:00'))}</td></tr><tr><td class="title">CPA/M-2　　46º BPM/M　　CIA FORÇA TÁTICA</td></tr><tr><td class="title">ESCALA DE SERVIÇO</td></tr></table>
+          <table class="tbl small"><tr><th colspan="4">COMANDANTE DE CIA F.T.</th><th>EFETIVO</th></tr><tr><td>Função</td><td colspan="3">${val('comando')}</td><td>Posto/Grad.　Fixado　Existente</td></tr><tr><th colspan="4">ADMINISTRAÇÃO</th><th>QUADRO RESUMO</th></tr><tr><td colspan="4">${val('administracao')}</td><td>${val('efetivo')}</td></tr></table>
+          <div class="section-title">SERVIÇO</div><div class="two"><div><div class="section-title">POLICIAMENTO DE FORÇA TÁTICA</div><div class="fill">${val('tatico')}</div></div><div><div class="section-title">POLICIAMENTO DE ROCAM</div><div class="fill">${val('rocam')}</div></div></div>
+          <div class="two"><div><div class="section-title">DEMAIS ESCALAS</div><div class="fill">${val('demais')}</div></div><div><div class="section-title">DEMAIS ESCALAS</div><div class="fill">${val('demais')}</div></div></div>
+          <div class="two"><div><div class="section-title">ORDENS DE SERVIÇO PARA FORÇA TÁTICA</div><div class="fill">${val('osTatico')}</div></div><div><div class="section-title">ORDENS DE SERVIÇO PARA ROCAM</div><div class="fill">${val('osRocam')}</div></div></div>
+          <div class="section-title">DEPOIMENTO</div><div class="fill" style="height:27mm">${val('depoimento')}</div><div class="section-title">QUADRO DE VIATURAS</div><div class="fill" style="height:42mm">${val('viaturas')}</div><div class="footer">Quartel em São Paulo, ____ de __________________ de ______</div><table class="tbl"><tr><td class="signature">${val('assinaturas').split('<br>')[0]||'ELABORADOR'}</td><td class="signature">${val('assinaturas').split('<br>')[1]||'ENC. DA ADMINISTRAÇÃO'}</td><td class="signature">${val('assinaturas').split('<br>')[2]||'COMANDANTE'}</td></tr></table></div>
+          <div class="page"><div class="section-title">LICENÇAS E AFASTAMENTOS</div><table class="tbl"><tr><th>TIPO</th><th>POSTO/GRAD - RE - NOME</th><th>INÍCIO</th><th>TÉRMINO</th></tr><tr><td colspan="4" class="fill">${val('afastamentos')}</td></tr></table><div class="section-title">FOLGAS</div><div class="fill" style="height:62mm">${val('folgas')}</div><div class="section-title">CURSOS E ESTÁGIOS</div><table class="tbl"><tr><th>TIPO</th><th>POSTO/GRAD - RE - NOME</th><th>INÍCIO</th><th>TÉRMINO</th></tr><tr><td colspan="4" class="fill">${val('cursos')}</td></tr></table><div class="section-title">ALTERAÇÕES FORÇA TÁTICA</div><div class="fill">${val('alteracoesTatico')}</div><div class="section-title">ALTERAÇÕES ROCAM</div><div class="fill">${val('alteracoesRocam')}</div><div class="section-title">ALTERAÇÕES ADMINISTRAÇÃO</div><div class="fill">${val('alteracoesAdm')}</div><table class="tbl"><tr><td style="width:72%"><b>I - É DEVER DE TODO POLICIAL MILITAR VERIFICAR A ESCALA DE SERVIÇO DIARIAMENTE;<br>II - NÃO É PERMITIDO A ALTERAÇÃO DA COMPOSIÇÃO DE PATRULHA PELO CMT DE EQUIPE. NA NECESSIDADE, DEVERÁ ELABORAR PARTE FUNDAMENTANDO O MOTIVO DA ALTERAÇÃO (APROVAÇÃO DE ATO).</b><br>${val('conferencia')}</td><td style="text-align:center"><b>Conferência Alterações</b><br><br>CAP PM __________________________</td></tr></table></div><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+        win.document.close();
+      }
+      btnSave.addEventListener('click',async()=>{if(!formData)return;collect();btnSave.disabled=true;msg.textContent='Salvando rascunho…';try{const r=await chamarApi('salvar_rascunho_elaboracao_escala',{data:dataEl.value,rascunho:JSON.stringify({form:formData})},{semCache:true});if(!r?.ok)throw new Error(r?.erro||'Falha ao salvar.');msg.textContent='Rascunho salvo no App Cia FT.';}catch(e){msg.textContent=e.message||String(e);}finally{btnSave.disabled=false;}});
+      btnPdf.addEventListener('click',print);
+      btnLoad.addEventListener('click',load);
+    }
+
 
     function abrirGestaoCiaFt() {
       if (!APP.usuario) return;
