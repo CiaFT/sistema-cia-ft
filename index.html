@@ -7035,7 +7035,7 @@ Banco de dados: Google Sheets.
     .eap-detalhes-grid h3{margin:0 0 10px;font-size:13px}.eap-detalhes-grid p{margin:7px 0;font-size:12px;overflow-wrap:anywhere}
     @media(max-width:700px){.eap-detalhes-grid{grid-template-columns:1fr}}
     .eap-modal-backdrop{position:fixed;inset:0;z-index:10020;background:rgba(15,23,42,.58);display:flex;align-items:center;justify-content:center;padding:14px}.eap-modal{width:min(920px,100%);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#fff,#f8fafc);border:1px solid rgba(55,66,71,.18);border-radius:18px;padding:20px;color:#17202a;box-shadow:0 20px 70px rgba(15,23,42,.25)}.eap-modal h2{margin:0 0 6px;color:#374247}
-    .eap-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.eap-form-grid .span2{grid-column:span 2}.eap-form-grid .span3{grid-column:1/-1}.eap-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}.eap-solicitacao{border:1px solid rgba(55,66,71,.14);border-radius:14px;padding:13px;margin:9px 0;background:linear-gradient(180deg,#fff,#f8fafc);color:#17202a}.eap-nota{color:#64748b;font-size:11px}.eap-reprovado{color:#991b1b;background:#fff1f2;border:1px solid rgba(185,28,28,.18);padding:10px 12px;border-radius:10px;margin:10px 0}.afastamento-periodo-grid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,.8fr));gap:12px;align-items:end;min-width:0}.afastamento-periodo-grid select,.afastamento-periodo-grid input{min-width:0!important}.afastamento-periodo-grid label{min-width:0}@media(max-width:700px){.eap-form-grid{grid-template-columns:1fr}.eap-form-grid .span2,.eap-form-grid .span3{grid-column:auto}.afastamento-periodo-grid{grid-template-columns:1fr}.eap-modal{padding:14px}.eap-barra,.eap-filtros{align-items:stretch}.eap-barra>* , .eap-filtros>*{width:100%}}
+    .eap-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.eap-form-grid .span2{grid-column:span 2}.eap-form-grid .span3{grid-column:1/-1}.eap-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}.eap-solicitacao{border:1px solid rgba(55,66,71,.14);border-radius:14px;padding:13px;margin:9px 0;background:linear-gradient(180deg,#fff,#f8fafc);color:#17202a}.eap-nota{color:#64748b;font-size:11px}.eap-reprovado{color:#991b1b;background:#fff1f2;border:1px solid rgba(185,28,28,.18);padding:10px 12px;border-radius:10px;margin:10px 0}.afastamento-periodo-grid{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.15fr) repeat(2,minmax(0,.85fr)) minmax(100px,.62fr);gap:10px;align-items:end;min-width:0}.afastamento-periodo-grid select,.afastamento-periodo-grid input{min-width:0!important;padding-left:10px!important;padding-right:10px!important}.afastamento-periodo-grid label{min-width:0}@media(max-width:700px){.eap-form-grid{grid-template-columns:1fr}.eap-form-grid .span2,.eap-form-grid .span3{grid-column:auto}.afastamento-periodo-grid{grid-template-columns:1fr}.eap-modal{padding:14px}.eap-barra,.eap-filtros{align-items:stretch}.eap-barra>* , .eap-filtros>*{width:100%}}
 
     /* ICC: status e ações ocupam linhas independentes dentro da célula. */
     #appScreen .icc-assinatura-coluna{display:grid;gap:8px;min-width:0;justify-items:center;padding:4px 0}
@@ -13005,6 +13005,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
               </select></label>
               <label>Data de início<input name="inicio" required type="date" value="${escaparAttr(registro.inicio||'')}"></label>
               <label>Data de término<input name="termino" required type="date" value="${escaparAttr(registro.termino||'')}"></label>
+              <label>Quantidade de dias<input name="quantidade_dias" type="number" min="1" step="1" inputmode="numeric" value="${registro.inicio&&registro.termino?Math.floor((Date.parse(registro.termino+'T00:00:00Z')-Date.parse(registro.inicio+'T00:00:00Z'))/86400000)+1:''}" placeholder="Dias"></label>
             </div>
             <label class="span3">Observações administrativas<textarea name="observacoes" maxlength="1000" rows="3">${escapar(registro.observacoes||'')}</textarea></label>
             <div class="span3 eap-modal-actions">
@@ -13014,10 +13015,21 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           </form>`;
         editor.querySelector('[data-voltar]')?.addEventListener('click',()=>montarEditor());
         const form=editor.querySelector('form');
+        const inicioEl=form.elements.inicio,terminoEl=form.elements.termino,diasEl=form.elements.quantidade_dias;
+        const diasEntre=(a,b)=>{if(!a||!b)return 0;const x=Date.parse(a+'T00:00:00Z'),y=Date.parse(b+'T00:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.floor((y-x)/86400000)+1:0;};
+        const dataSomandoDias=(a,n)=>{if(!a||!Number.isInteger(n)||n<1)return '';const d=new Date(a+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n-1);return d.toISOString().slice(0,10);};
+        inicioEl.addEventListener('input',()=>{
+          if(inicioEl.value&&terminoEl.value){const q=diasEntre(inicioEl.value,terminoEl.value);diasEl.value=q>0?q:'';}
+          else if(inicioEl.value&&diasEl.value){terminoEl.value=dataSomandoDias(inicioEl.value,Number(diasEl.value));}
+        });
+        terminoEl.addEventListener('input',()=>{const q=diasEntre(inicioEl.value,terminoEl.value);diasEl.value=q>0?q:'';});
+        diasEl.addEventListener('input',()=>{if(inicioEl.value&&Number(diasEl.value)>0)terminoEl.value=dataSomandoDias(inicioEl.value,Number(diasEl.value));});
         form.addEventListener('submit',async ev=>{
           ev.preventDefault();
           const campos=Object.fromEntries(new FormData(form));
           if(campos.termino<campos.inicio){painel.textContent='A data de término não pode anteceder a data de início.';return;}
+          if(!Number.isInteger(Number(campos.quantidade_dias))||Number(campos.quantidade_dias)<1){painel.textContent='Informe um período válido de pelo menos um dia.';return;}
+          delete campos.quantidade_dias;
           const btn=form.querySelector('[type=submit]');btn.disabled=true; painel.textContent='Salvando afastamento…';
           try{
             await rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'salvar',p_dados:{...campos,id:registro.id,revisao:registro.revisao}});
@@ -13464,14 +13476,14 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const gestorAuditoria=/^(GESTOR|GESTOR_FT|GESTOR_TEC_FT|GESTOR_TECNICO_FT|ADM_GERAL|ADMINISTRADOR_GERAL)$/.test(perfilAuditoria);
       return [
         [quadroEfetivoPerfilFt(), 'QUADRO_EFETIVO','QUADRO DE EFETIVO','Consulte o efetivo da Companhia e a disponibilidade registrada.'],
-        [usuarioTemPermissaoCliente('ESCALAS_ADM','visualizar'), 'ESCALAS_ADM','ESCALAS ADM','Preencha ou consulte a escala administrativa semanal.'],
         [podeAcessarElaboracaoEscalaFt(), 'ELABORACAO_ESCALA','ELABORAÇÃO DE ESCALA','Monte, confira e gere a escala de serviço da Cia FT.'],
+        [usuarioTemPermissaoCliente('ESCALAS_ADM','visualizar'), 'ESCALAS_ADM','ESCALAS ADM','Preencha ou consulte a escala administrativa semanal.'],
+        [painel, 'ROTINAS_ADMINISTRATIVAS','ROTINAS ADMINISTRATIVAS','Acompanhe as tarefas e os prazos da administração.'],
         [painel, 'CONTROLE_FREQUENCIA','CONTROLE DE FREQUÊNCIA','Lançamento, conferência e fechamento mensal.'],
         [painel, 'CONTROLE_FOLGAS','CONTROLE DE FOLGAS','Acompanhe dias trabalhados e saldos de folgas.'],
-        [painel, 'ROTINAS_ADMINISTRATIVAS','ROTINAS ADMINISTRATIVAS','Acompanhe as tarefas e os prazos da administração.'],
+        [podeAcessarAfastamentosFt(), 'AFASTAMENTOS_CIA_FT','AFASTAMENTOS','LP, LTS, Conval, etc'],
         [podeAcessarCursosFt(), 'CURSOS_CIA_FT','CURSOS','Registre e acompanhe os cursos do efetivo.'],
         [podeAcessarOperacoesCiaFt(), 'OPERACOES_CIA_FT','OPERAÇÕES','Planejamento e lembretes das operações da FT.'],
-        [podeAcessarAfastamentosFt(), 'AFASTAMENTOS_CIA_FT','AFASTAMENTOS','LP, LTS, Conval, etc'],
         [podeConsultarArmarioCliente(), 'CONSULTAS_P4','CONSULTAS P/4','Localize armários e materiais do efetivo.'],
         [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.'],
         [gestorAuditoria, 'AUDITORIA_SISTEMA','AUDITORIA DO SISTEMA','Consulte acessos, ações e erros registrados.']
