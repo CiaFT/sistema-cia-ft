@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.4.8 — AGENDA SEMANAL NA HOME
+SISTEMA CIA FT — PORTAL GITHUB V1.4.9 — AGENDA SEMANAL NA HOME
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.4.8 — AGENDA SEMANAL NA PÁGINA INICIAL
+VERSÃO V1.4.9 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão atualizada para V1.4.8 por determinação expressa do responsável.
+- Versão atualizada para V1.4.9 por determinação expressa do responsável.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -53,7 +53,7 @@ Banco de dados: Google Sheets.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="cia-ft-build" content="FT-V138-20261006-GRAVACAO-CONFIAVEL-R7">
-  <title>Portal Força Tática • V1.4.8</title>
+  <title>Portal Força Tática • V1.4.9</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7556,7 +7556,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.4.8
+          Portal Força Tática • V1.4.9
         </div>
       </main>
 
@@ -13479,7 +13479,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if(!APP.usuario||!ftAuditoriaEhGestorCliente()){abrirAcessoNegado('Auditoria do Sistema');return;}
       window.scrollTo(0,0);
       const hoje=ftAuditoriaHojeIso(),inicio=new Date(Date.now()-6*86400000),inicioIso=inicio.getFullYear()+'-'+String(inicio.getMonth()+1).padStart(2,'0')+'-'+String(inicio.getDate()).padStart(2,'0');
-      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>Auditoria do Sistema</h1><p>Acessos, páginas abertas, ações e falhas registradas. A localização é aproximada pela conexão IP.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div><section class="panel-card" style="padding:18px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end"><label>Data inicial<input id="audInicio" type="date" value="${inicioIso}" class="input-page"></label><label>Data final<input id="audFim" type="date" value="${hoje}" class="input-page"></label><label>RE (opcional)<input id="audRe" type="text" inputmode="numeric" maxlength="12" class="input-page" placeholder="Todos"></label><label>Evento<select id="audEvento" class="input-page"><option value="">Todos</option><option>LOGIN_SUCESSO</option><option>PAGINA_ACESSADA</option><option>ACAO_API</option><option>ERRO_API</option><option>ERRO_CONEXAO</option><option>ERRO_CLIENTE</option></select></label><button class="btn-page" onclick="ftAuditoriaPesquisar()">PESQUISAR</button></div><div id="audResultado" class="state-card" style="margin-top:14px">Escolha os filtros e pesquise. O sistema consulta os dados somente quando solicitado.</div></section></div>`;
+      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>Auditoria do Sistema</h1><p>Acessos, páginas abertas, ações e falhas registradas. A localização é aproximada pela conexão IP.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div><section class="panel-card" style="padding:18px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end"><label>Data inicial<input id="audInicio" type="date" value="${inicioIso}" class="input-page"></label><label>Data final<input id="audFim" type="date" value="${hoje}" class="input-page"></label><label>RE (opcional)<input id="audRe" type="text" inputmode="numeric" maxlength="12" class="input-page" placeholder="Todos"></label><label>Evento<select id="audEvento" class="input-page"><option value="">Todos</option><option>LOGIN_SUCESSO</option><option>PAGINA_ACESSADA</option><option>ACAO_API</option><option>ERRO_API</option><option>ERRO_CONEXAO</option><option>ERRO_CLIENTE</option></select></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-page" onclick="ftAuditoriaPesquisar()">PESQUISAR</button><button class="btn-page" onclick="ftAuditoriaTestarRegistro()">TESTAR REGISTRO</button></div></div><div id="audDiag" class="state-card" role="status" aria-live="polite" style="margin-top:14px">Diagnóstico de envio: ainda não executado.</div><div id="audResultado" class="state-card" style="margin-top:14px">Escolha os filtros e pesquise. O sistema consulta os dados somente quando solicitado.</div></section></div>`;
     }
     async function ftAuditoriaPesquisar() {
       const box=document.getElementById('audResultado'); if(!box)return;
@@ -20683,20 +20683,38 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     function ftAuditoriaIdRequisicao() {
       try { return crypto.randomUUID(); } catch (_) { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}); }
     }
-    function ftAuditoriaEnviar(ticket,dados) {
-      if(!ticket)return;
-      const anon='sb_publishable_cqG2KMMDzLsFBGXaA2WgFA_wxis7-29';
-      fetch(APP.auditEndpoint,{method:'POST',mode:'cors',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json','apikey':anon},body:JSON.stringify(Object.assign({ticket,request_id:ftAuditoriaIdRequisicao(),modulo:'',pagina:'',acao:'',resultado:'',detalhe:''},dados||{}))}).catch(()=>{});
+    const FT_AUDIT_PUBLIC_KEY='sb_publishable_cqG2KMMDzLsFBGXaA2WgFA_wxis7-29';
+    async function ftAuditoriaEnviar(ticket,dados) {
+      if(!ticket)throw new Error('TICKET_AUSENTE: a API FT não forneceu autorização de auditoria.');
+      let resposta;
+      try {
+        resposta=await fetch(APP.auditEndpoint,{method:'POST',mode:'cors',credentials:'omit',keepalive:true,headers:{'Content-Type':'application/json','apikey':FT_AUDIT_PUBLIC_KEY},body:JSON.stringify(Object.assign({ticket,request_id:ftAuditoriaIdRequisicao(),modulo:'',pagina:'',acao:'',resultado:'',detalhe:''},dados||{}))});
+      } catch(e) { throw new Error('REDE/CORS: o navegador não conseguiu alcançar a Edge Function ('+(e?.message||'falha de rede')+').'); }
+      let body={};try{body=await resposta.json();}catch(_){}
+      if(!resposta.ok||!body.ok)throw new Error('EDGE '+resposta.status+': '+String(body.codigo||'resposta_rejeitada')+'. Consulte os logs de appft-auditoria.');
+      return body;
+    }
+    async function ftAuditoriaObterTicket() {
+      if(APP.auditTicket&&APP.auditTicketExpiraEm>Date.now()+30000)return APP.auditTicket;
+      let r;
+      try { r=await chamarApi('auditoria_emitir_ticket',{}, {semCache:true}); }
+      catch(e) { throw new Error('API FT: não foi possível solicitar o ticket ('+(e?.message||'sem resposta')+').'); }
+      if(!r?.ok||!r.dados?.ticket)throw new Error('API FT: ticket não emitido. '+String(r?.erro||'Verifique se API_FT.gs foi implantada.'));
+      APP.auditTicket=r.dados.ticket;APP.auditEndpoint=r.dados.endpoint||APP.auditEndpoint;APP.auditTicketExpiraEm=Date.now()+10*60*1000;
+      return APP.auditTicket;
+    }
+    async function ftAuditoriaTestarRegistro() {
+      const box=document.getElementById('audDiag');if(!box)return;
+      box.textContent='Testando API FT, autorização e gravação no Supabase…';
+      try {
+        const ticket=await ftAuditoriaObterTicket();
+        await ftAuditoriaEnviar(ticket,{evento:'PAGINA_ACESSADA',modulo:'AUDITORIA',pagina:'TESTE DE CONEXÃO',acao:'TESTAR REGISTRO',resultado:'OK',detalhe:'Teste manual solicitado pelo Gestor.'});
+        box.textContent='Concluído: API FT emitiu o ticket, a Edge Function aceitou a requisição e o evento foi gravado. Pesquise o evento PAGINA_ACESSADA para confirmar IP/localização.';
+      } catch(e) { box.textContent='Falha identificada: '+(e?.message||String(e)); }
     }
     function ftAuditoriaRegistrarEvento(evento,dados) {
       if(!APP.usuario)return;
-      const enviar=t=>ftAuditoriaEnviar(t,Object.assign({evento},dados||{}));
-      if(APP.auditTicket&&APP.auditTicketExpiraEm>Date.now()+30000){enviar(APP.auditTicket);return;}
-      // Emissão e registro ocorrem em segundo plano e não atrasam a tela/ação original.
-      chamarApi('auditoria_emitir_ticket',{}, {semCache:true}).then(r=>{
-        if(!r?.ok||!r.dados?.ticket)return;
-        APP.auditTicket=r.dados.ticket;APP.auditEndpoint=r.dados.endpoint||APP.auditEndpoint;APP.auditTicketExpiraEm=Date.now()+10*60*1000;enviar(APP.auditTicket);
-      }).catch(()=>{});
+      (async()=>{try{const ticket=await ftAuditoriaObterTicket();await ftAuditoriaEnviar(ticket,Object.assign({evento},dados||{}));}catch(e){console.warn('[Auditoria App FT] Registro não concluído: '+(e?.message||String(e)));}})();
     }
     window.addEventListener('error',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.message||'Erro JavaScript').slice(0,220)});});
     window.addEventListener('unhandledrejection',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.reason?.message||e.reason||'Falha assíncrona').slice(0,220)});});
