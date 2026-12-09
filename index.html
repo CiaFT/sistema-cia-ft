@@ -16815,6 +16815,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         horarioEscala: horarioEscala,
         observacoes: observacoes,
         itens: itens,
+        // Lista canônica dos seletores preenchidos. A API usa essa lista na
+        // conferência final para não divergir da checagem mostrada na tela.
+        selecionadosResenha: Array.from(document.querySelectorAll(
+          '#formResenhaEscala [data-tipo="FT"] .pm-select, #formResenhaEscala [data-tipo="ROCAM"] .pm-select, #formResenhaEscala [data-tipo="DISPOSICAO_CIA_FT"] .pm-select, #formResenhaEscala [data-tipo="FOLGA_DISPENSA"] .pm-select, #formResenhaEscala [data-tipo="AFASTAMENTO"] .pm-select'
+        )).map(function(sel) { return String(sel.value || '').trim(); }).filter(Boolean),
         complementos: complementos
       };
     }
