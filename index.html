@@ -16584,22 +16584,40 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
 
-    async function validarCoberturaResenhaFinalFt(payload, integracao, cursosBase) {
+    async function carregarFontesResenhaFinalFt(payload) {
+      const pel=epChavePelResenhaFt(payload?.pelotao),data=String(payload?.dataEscala||'');
+      if(!pel||!/^\d{4}-\d{2}-\d{2}$/.test(data))throw Error('Pelotão ou data inválidos; a cobertura do efetivo não pôde ser conferida.');
+      const origens=epGestorClienteFt()?epOrigensSelecionadasResenhaFt(payload.pelotao):[pel];
+      const origensUnicas=Array.from(new Set(origens.map(epChavePelResenhaFt).filter(Boolean)));
+      if(!origensUnicas.length)throw Error('Selecione ao menos um efetivo para conferir a cobertura da resenha.');
+      // Todas as fontes independentes são consultadas ao mesmo tempo. O resultado
+      // de cada consulta será reaproveitado na inclusão automática e na validação.
+      const pares=await Promise.all(origensUnicas.map(async origem=>{
+        const tarefas=[epBuscarResenhaFt(origem,data),cursosBuscarResenhaFt(origem,data)];
+        if(origem==='ADM')tarefas.push(epPafResenhaGestorFt(Number(data.slice(0,4))));
+        const resultado=await Promise.all(tarefas),integracao=resultado[0],cursos=resultado[1],paf=origem==='ADM'?resultado[2]:null;
+        if(!integracao||!Array.isArray(integracao.itens)||!Array.isArray(integracao.afastamentos)||!Array.isArray(integracao.bloqueiosEquipe)||!Array.isArray(cursos))
+          throw Error('Não foi possível confirmar folgas, afastamentos e cursos do '+origem+'. A resenha não foi gravada.');
+        return [origem,{integracao,cursos,paf}];
+      }));
+      return {pel,origens:origensUnicas,fontes:new Map(pares)};
+    }
+
+    async function validarCoberturaResenhaFinalFt(payload, fontes) {
       const pelBase=epChavePelResenhaFt(payload?.pelotao), data=String(payload?.dataEscala||'');
       if(!pelBase||!/^\d{4}-\d{2}-\d{2}$/.test(data))throw Error('Pelotão ou data inválidos; a cobertura do efetivo não pôde ser conferida.');
-      const origens=epGestorClienteFt()?epOrigensSelecionadasResenhaFt(payload.pelotao):[pelBase];
-      const origensUnicas=Array.from(new Set(origens.map(epChavePelResenhaFt).filter(Boolean)));
+      const origensUnicas=fontes?.origens||[];
       if(!origensUnicas.length)throw Error('Selecione ao menos um efetivo para conferir a cobertura da resenha.');
       const dados=APP.dadosResenha||{}, cadastro=dados.efetivoCadastro||dados.efetivoAtivo||[];
       const ausentes=new Set();
       for(const origem of origensUnicas){
-        const r=origem===pelBase?integracao:await epBuscarResenhaFt(origem,data);
-        const cursos=origem===pelBase?cursosBase:await cursosBuscarResenhaFt(origem,data);
+        const fonte=fontes.fontes.get(origem),r=fonte?.integracao,cursos=fonte?.cursos;
         if(!r||!Array.isArray(r.itens)||!Array.isArray(r.afastamentos)||!Array.isArray(r.bloqueiosEquipe)||!Array.isArray(cursos))
           throw Error('Não foi possível confirmar folgas, afastamentos e cursos do '+origem+'. A resenha não foi gravada.');
         (r.itens||[]).concat(r.bloqueiosEquipe||[],r.afastamentos||[],r.ferias||[],cursos||[]).forEach(x=>{
           const re=epPessoaPafReFt(x,cadastro);if(re)ausentes.add(re);
         });
+        if(origem==='ADM')epPafAusentesGestorFt(fonte.paf,'ADM',cadastro,data).forEach(re=>ausentes.add(re));
       }
       const escalados=new Set((payload.selecionadosResenha||[]).map(epChaveReFt).filter(Boolean));
       const roster=cadastro.filter(pm=>origensUnicas.includes(epChavePelResenhaFt(pm.pelotao))&&pm.ativo!==false&&
@@ -16950,17 +16968,17 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
       Promise.resolve().then(async function(){
         if(!payload.pelotao||!payload.dataEscala)throw new Error('Informe o pelotão e a data da escala.');
-        const [integracao,cursosConfirmados]=await Promise.all([
-          epBuscarResenhaFt(payload.pelotao,payload.dataEscala),
-          cursosBuscarResenhaFt(payload.pelotao,payload.dataEscala)
-        ]);
+        const fontes=await carregarFontesResenhaFinalFt(payload);
+        const fonteBase=fontes.fontes.get(epChavePelResenhaFt(payload.pelotao));
+        if(!fonteBase)throw new Error('Não foi possível confirmar as fontes do Pelotão da resenha.');
+        const integracao=fonteBase.integracao,cursosConfirmados=fonteBase.cursos;
         if(!form?.isConnected)return null;
         if(!Array.isArray(cursosConfirmados))throw new Error('Não foi possível confirmar os cursos cadastrados. Nenhum envio foi feito. Atualize a resenha e tente novamente.');
         if(!form.isConnected||payload.pelotao!==document.getElementById('resenhaPelotao').value||payload.dataEscala!==document.getElementById('resenhaDataEscala').value)return null;
         epMesclarResenhaFt(payload,integracao.itens);
         cursosMesclarResenhaFt(payload,cursosConfirmados);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
-        await validarCoberturaResenhaFinalFt(payload,integracao,cursosConfirmados);
+        await validarCoberturaResenhaFinalFt(payload,fontes);
         return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
