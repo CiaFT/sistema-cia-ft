@@ -16418,7 +16418,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lista=base.filter(pm=>{
           const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
           const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
-          return elegivel&&pm.ativo!==false&&pm.operacional!==false&&origemPermitida.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
+          return elegivel&&pm.ativo!==false&&(pm.operacional!==false||normalizarTexto(pm.status||'')==='FERIAS')&&origemPermitida.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
         });
         epRenderSelectResenhaGestorFt(sel,lista,lista.length?'Selecione policial':'Nenhum policial disponível',false);
       });
@@ -16436,7 +16436,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lista=indisponivel?[]:base.filter(pm=>{
           const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
           const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
-          return elegivel&&pm.ativo!==false&&pm.operacional!==false&&(tipo!=='DISPOSICAO_CIA_FT'||epChavePelResenhaFt(pm.pelotao)===pel)&&!st.re.has(epChaveReGestorFt(pm.re));
+          return elegivel&&pm.ativo!==false&&(pm.operacional!==false||normalizarTexto(pm.status||'')==='FERIAS')&&(tipo!=='DISPOSICAO_CIA_FT'||epChavePelResenhaFt(pm.pelotao)===pel)&&!st.re.has(epChaveReGestorFt(pm.re));
         });
         epRenderSelectResenhaGestorFt(sel,lista,indisponivel?'Disponibilidade não confirmada':lista.length?'Selecione policial':'Nenhum policial disponível',indisponivel);
         if(anterior&&lista.some(pm=>epChaveReGestorFt(pm.re)===epChaveReGestorFt(anterior)))sel.value=anterior;
@@ -16453,7 +16453,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
           const pelValido=tipo==='DISPOSICAO_CIA_FT'?epChavePelResenhaFt(pm.pelotao)===pelEdicao:true;
           const indisponivel=EP_RESENHA_AUTO_AUSENTES.pel===pelEdicao&&EP_RESENHA_AUTO_AUSENTES.data===document.getElementById('resenhaDataEscala')?.value&&EP_RESENHA_AUTO_AUSENTES.re.has(epChaveReGestorFt(pm.re));
-          return elegivel&&pelValido&&pm.ativo!==false&&pm.operacional!==false&&!indisponivel;
+          return elegivel&&pelValido&&pm.ativo!==false&&(pm.operacional!==false||normalizarTexto(pm.status||'')==='FERIAS')&&!indisponivel;
         });
         return '<option value="">Selecione</option>'+listaEdicao.map(pm=>`<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`).join('');
       }
@@ -16473,7 +16473,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       lista=lista.filter(pm=>{
         const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
         const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
-        return elegivel&&pm.ativo!==false&&pm.operacional!==false&&permitted.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
+        return elegivel&&pm.ativo!==false&&(pm.operacional!==false||normalizarTexto(pm.status||'')==='FERIAS')&&permitted.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
       });
       return '<option value="">'+(lista.length?'Selecione':'Nenhum policial disponível')+'</option>' + lista.map(function(pm) {
         return `<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`;
@@ -16581,6 +16581,35 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const pendentes=roster.filter(pm=>{const re=epChaveReGestorFt(pm.re);return re&&!ausentes.has(re)&&!empenhados.has(re);});
       painel.innerHTML='<strong>Policiais de serviço sem empenho ('+pendentes.length+')</strong>'+
         (pendentes.length?'<ul>'+pendentes.map(pm=>'<li>'+escapar(pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto].filter(Boolean).join(' '))+'</li>').join('')+'</ul>':'<div>Todos estão empenhados, à disposição, afastados ou em folga/dispensa.</div>');
+    }
+
+
+    async function validarCoberturaResenhaFinalFt(payload, integracao, cursosBase) {
+      const pelBase=epChavePelResenhaFt(payload?.pelotao), data=String(payload?.dataEscala||'');
+      if(!pelBase||!/^\d{4}-\d{2}-\d{2}$/.test(data))throw Error('Pelotão ou data inválidos; a cobertura do efetivo não pôde ser conferida.');
+      const origens=epGestorClienteFt()?epOrigensSelecionadasResenhaFt(payload.pelotao):[pelBase];
+      const origensUnicas=Array.from(new Set(origens.map(epChavePelResenhaFt).filter(Boolean)));
+      if(!origensUnicas.length)throw Error('Selecione ao menos um efetivo para conferir a cobertura da resenha.');
+      const dados=APP.dadosResenha||{}, cadastro=dados.efetivoCadastro||dados.efetivoAtivo||[];
+      const ausentes=new Set();
+      for(const origem of origensUnicas){
+        const r=origem===pelBase?integracao:await epBuscarResenhaFt(origem,data);
+        const cursos=origem===pelBase?cursosBase:await cursosBuscarResenhaFt(origem,data);
+        if(!r||!Array.isArray(r.itens)||!Array.isArray(r.afastamentos)||!Array.isArray(r.bloqueiosEquipe)||!Array.isArray(cursos))
+          throw Error('Não foi possível confirmar folgas, afastamentos e cursos do '+origem+'. A resenha não foi gravada.');
+        (r.itens||[]).concat(r.bloqueiosEquipe||[],r.afastamentos||[],r.ferias||[],cursos||[]).forEach(x=>{
+          const re=epPessoaPafReFt(x,cadastro);if(re)ausentes.add(re);
+        });
+      }
+      const escalados=new Set((payload.selecionadosResenha||[]).map(epChaveReFt).filter(Boolean));
+      const roster=cadastro.filter(pm=>origensUnicas.includes(epChavePelResenhaFt(pm.pelotao))&&pm.ativo!==false&&
+        (pm.operacional!==false||normalizarTexto(pm.status||'')==='FERIAS'));
+      if(!roster.length)throw Error('Não foi possível obter o efetivo operacional dos Pelotões selecionados. A resenha não foi gravada.');
+      const pendentes=roster.filter(pm=>{const re=epChaveReFt(pm.re);return re&&!ausentes.has(re)&&!escalados.has(re);});
+      if(pendentes.length){
+        const nomes=pendentes.map(pm=>pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto].filter(Boolean).join(' '));
+        throw Error('Resenha sem empenho: '+nomes.join(', ')+'. Inclua cada policial em equipe, à disposição, folga/dispensa ou afastamento antes de enviar.');
+      }
     }
 
 
@@ -16931,6 +16960,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         epMesclarResenhaFt(payload,integracao.itens);
         cursosMesclarResenhaFt(payload,cursosConfirmados);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
+        await validarCoberturaResenhaFinalFt(payload,integracao,cursosConfirmados);
         return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
@@ -18284,7 +18314,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
               } else if(ftFeriasCadastroAtiva147(pm,hojeISO)) {
                 pm.statusOperacionalAtual='Férias';pm.rotuloAfastamentoAtual='Férias (Cadastro Geral — período vigente)';
               } else if(/^FERIAS?$/.test(normalizarTexto(pm.status||'').replace(/[^A-Z]/g,''))&&[pm.ferias30,pm.ferias15a,pm.ferias15b].some(Boolean)) {
-                pm.statusOperacionalAtual='APTO';pm.rotuloAfastamentoAtual='Férias do Cadastro encerradas';
+                pm.statusOperacionalAtual='APTO';pm.rotuloAfastamentoAtual='';
               }
             });
             dados.afastamentosConsultaOk = true;
@@ -18996,7 +19026,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       return `
         <div class="consulta-modal-grid">
           ${consultaDetail('RE', pm.re)}
-          ${consultaDetail('Status', pm.statusOperacionalAtual ? pm.statusOperacionalAtual + ' — ' + (pm.rotuloAfastamentoAtual || 'Afastamento vigente') : pm.statusOperacionalPaf || pm.status)}
+          ${consultaDetail('Status', pm.statusOperacionalAtual ? pm.statusOperacionalAtual + (pm.rotuloAfastamentoAtual ? ' — ' + pm.rotuloAfastamentoAtual : '') : pm.statusOperacionalPaf || pm.status)}
           ${consultaDetail('Nome completo', pm.nomeCompleto)}
           ${consultaDetail('Nome de guerra', pm.nomeGuerra)}
           ${consultaDetail('Pelotão', pm.pelotao)}
