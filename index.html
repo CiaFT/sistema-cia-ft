@@ -13037,7 +13037,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         });
       }
       function desenharLista(){
-        const rows=(dados?.ordens||[]).slice().sort((a,b)=>String(a.inicio||'').localeCompare(String(b.inicio||''))||String(a.numero||'').localeCompare(String(b.numero||''),'pt-BR',{numeric:true,sensitivity:'base'}));
+        const rows=(dados?.ordens||[]).slice().sort((a,b)=>String(a.termino||'').slice(0,10).localeCompare(String(b.termino||'').slice(0,10))||String(a.inicio||'').slice(0,10).localeCompare(String(b.inicio||'').slice(0,10))||String(a.numero||'').localeCompare(String(b.numero||''),'pt-BR',{numeric:true,sensitivity:'base'}));
         lista.innerHTML='<h2 style="margin-top:20px">Ordens de Serviço vigentes e próximas</h2>';
         if(!rows.length){lista.insertAdjacentHTML('beforeend','<div class="state-card">Não há Ordens de Serviço vigentes ou previstas até o fim do próximo mês.</div>');return;}
         lista.insertAdjacentHTML('beforeend','<div class="os-ft-table-wrap"><table class="os-ft-table"><thead><tr><th>PERÍODO</th><th>Nº DA OS</th><th>TÍTULO</th><th>MODALIDADE</th>'+(dados.pode_editar?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+rows.map((o,i)=>`<tr><td>${esc(br(o.inicio))} a ${esc(br(o.termino))}</td><td>${esc(o.numero)}</td><td>${esc(o.titulo)}</td><td>${esc(o.foco)}</td>${dados.pode_editar?`<td><div class="op-actions"><button class="btn-page" data-os-editar="${i}">EDITAR</button><button class="btn-page" data-os-cancelar="${i}">CANCELAR OS</button></div></td>`:''}</tr>`).join('')+'</tbody></table></div>');
