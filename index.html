@@ -7183,8 +7183,6 @@ Banco de dados: Google Sheets.
     .oc-ft-equipe-apoio>section{min-width:0}
     @media(max-width:620px){#ocFtForm .oc-ft-vtr{width:100%}.oc-ft-equipe-apoio{grid-template-columns:minmax(0,1fr);gap:0}}
 
-    .ft141-auditada .page-header h1{font-size:clamp(21px,3vw,26px);line-height:1.2}
-    .ft141-auditada .page-header p{font-size:14px;line-height:1.5}
     .ft141-auditada .consulta-card-header h2,.ft141-auditada .icc-card-header h2{font-size:18px;line-height:1.3}
     .ft141-auditada .consulta-field label,.ft141-auditada .icc-campo label{font-size:13px}
     .ft141-auditada .consulta-field select,.ft141-auditada .consulta-field input,.ft141-auditada .icc-campo select{font-size:14px;min-height:42px}
@@ -7524,6 +7522,21 @@ Banco de dados: Google Sheets.
 #appScreen #resenhaEfetivosOrigem .resenha-efetivo-opcao:has(input:checked){border-color:#34434b;background:#edf1f3;box-shadow:inset 0 0 0 1px #34434b}
 #appScreen #resenhaEfetivosOrigem .resenha-efetivo-opcao input[type=checkbox]{appearance:auto!important;display:inline-block!important;box-sizing:border-box!important;width:17px!important;min-width:17px!important;max-width:17px!important;height:17px!important;min-height:17px!important;margin:0!important;padding:0!important;flex:0 0 17px!important;accent-color:#34434b}
 #appScreen .resenha-form-field.resenha-efetivo-field small{display:block;width:100%;margin:2px auto 0;text-align:center;color:#64748b}
+</style>
+<style>
+/* Padrão tipográfico único para páginas do App FT. Mantém cada componente e sua hierarquia visual. */
+#appScreen #appConteudo .page-wrap .page-header h1{font-size:24px!important;line-height:1.15!important;letter-spacing:.1px!important}
+#appScreen #appConteudo .page-wrap .page-header p{font-size:13px!important;line-height:1.42!important}
+#appScreen #appConteudo .page-wrap h2{font-size:17px!important;line-height:1.25!important}
+#appScreen #appConteudo .page-wrap h3{font-size:14px!important;line-height:1.3!important}
+#appScreen #appConteudo .page-wrap h4{font-size:13px!important;line-height:1.3!important}
+#appScreen #appConteudo .page-wrap p,
+#appScreen #appConteudo .page-wrap li{font-size:13px!important;line-height:1.45!important}
+#appScreen #appConteudo .page-wrap small{font-size:12px!important;line-height:1.35!important}
+#appScreen #appConteudo .page-wrap form label{font-size:12px!important;line-height:1.35!important}
+#appScreen #appConteudo .page-wrap table thead th{font-size:12px!important;line-height:1.3!important}
+#appScreen #appConteudo .page-wrap table tbody td{font-size:13px!important;line-height:1.4!important}
+@media(max-width:560px){#appScreen #appConteudo .page-wrap .page-header h1{font-size:21px!important}}
 </style>
 </head>
 
@@ -13005,7 +13018,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       let dados=null;
       function montarEditor(reg={}){
         if(!dados?.pode_editar){editor.replaceChildren();return;}
-        editor.innerHTML=`<h2>${reg.id?'Editar Ordem de Serviço':'Incluir Nova Ordem de Serviço'}</h2><form class="os-ft-form" id="osFtForm">
+        editor.innerHTML=`<h2>${reg.id?'Editar Ordem de Serviço':'Incluir Nova Ordem de Serviço'}</h2>${reg.id?'':'<p class="os-ft-instrucao">Não incluir OS já cadastradas na página Operações.</p>'}<form class="os-ft-form" id="osFtForm">
           <label>Data de início<input name="inicio" type="date" required value="${esc(reg.inicio||'')}"></label>
           <label>Data de término<input name="termino" type="date" required value="${esc(reg.termino||'')}"></label>
           <label>Nº da OS<input name="numero" maxlength="80" required value="${esc(reg.numero||'')}"></label>
@@ -13024,7 +13037,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         });
       }
       function desenharLista(){
-        const rows=dados?.ordens||[];
+        const rows=(dados?.ordens||[]).slice().sort((a,b)=>String(a.inicio||'').localeCompare(String(b.inicio||''))||String(a.numero||'').localeCompare(String(b.numero||''),'pt-BR',{numeric:true,sensitivity:'base'}));
         lista.innerHTML='<h2 style="margin-top:20px">Ordens de Serviço vigentes e próximas</h2>';
         if(!rows.length){lista.insertAdjacentHTML('beforeend','<div class="state-card">Não há Ordens de Serviço vigentes ou previstas até o fim do próximo mês.</div>');return;}
         lista.insertAdjacentHTML('beforeend','<div class="os-ft-table-wrap"><table class="os-ft-table"><thead><tr><th>PERÍODO</th><th>Nº DA OS</th><th>TÍTULO</th><th>MODALIDADE</th>'+(dados.pode_editar?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+rows.map((o,i)=>`<tr><td>${esc(br(o.inicio))} a ${esc(br(o.termino))}</td><td>${esc(o.numero)}</td><td>${esc(o.titulo)}</td><td>${esc(o.foco)}</td>${dados.pode_editar?`<td><div class="op-actions"><button class="btn-page" data-os-editar="${i}">EDITAR</button><button class="btn-page" data-os-cancelar="${i}">CANCELAR OS</button></div></td>`:''}</tr>`).join('')+'</tbody></table></div>');
