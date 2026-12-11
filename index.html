@@ -9302,7 +9302,7 @@ function epMesclarResenhaFt(payload,auto){
         ICC: { arquivo: './icone-icc.png?v=132-icc-r1', alt: 'ICC' },
         CURSOS_CIA_FT: { arquivo:'./icone-cursos.png', alt:'' },
         OPERACOES_CIA_FT: { arquivo:'./icone-operacoes-ft.webp?v=147-operacoes', alt:'Operações' },
-        ORDENS_SERVICO_CIA_FT: { arquivo:'./icone-operacoes-ft.webp?v=147-operacoes', alt:'Ordens de Serviço' },
+        ORDENS_SERVICO_CIA_FT: { arquivo:'./icone-ordens-servico.webp?v=150-os', alt:'Ordens de Serviço' },
         AFASTAMENTOS_CIA_FT: { arquivo:'./icone-afastamentos-ft.png?v=146-afastamentos-r1', alt:'Afastamentos' },
         QUADRO_EFETIVO: { arquivo:'./icone-quadro-efetivo.svg', alt:'Quadro de Efetivo' },
         EAP: { arquivo: './icone-eap.png?v=138-eap-r1', alt: 'EAP' },
@@ -13009,7 +13009,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           <label>Data de início<input name="inicio" type="date" required value="${esc(reg.inicio||'')}"></label>
           <label>Data de término<input name="termino" type="date" required value="${esc(reg.termino||'')}"></label>
           <label>Nº da OS<input name="numero" maxlength="80" required value="${esc(reg.numero||'')}"></label>
-          <label>Foco<select name="foco" required><option value="FT" ${reg.foco==='FT'?'selected':''}>FT</option><option value="ROCAM" ${reg.foco==='ROCAM'?'selected':''}>ROCAM</option><option value="FT/ROCAM" ${reg.foco==='FT/ROCAM'?'selected':''}>FT/ROCAM</option></select></label>
+          <label>Modalidade<select name="foco" required><option value="FT" ${reg.foco==='FT'?'selected':''}>FT</option><option value="ROCAM" ${reg.foco==='ROCAM'?'selected':''}>ROCAM</option><option value="FT/ROCAM" ${reg.foco==='FT/ROCAM'?'selected':''}>FT/ROCAM</option></select></label>
           <label class="os-ft-span3">Título da OS<input name="titulo" maxlength="200" required value="${esc(reg.titulo||'')}"></label>
           <div class="os-ft-actions">${reg.id?'<button type="button" class="btn-page" data-os-voltar>VOLTAR</button>':''}<button type="submit" class="btn-primary-soft">${reg.id?'SALVAR ALTERAÇÕES':'CADASTRAR ORDEM DE SERVIÇO'}</button></div>
         </form>`;
@@ -13027,7 +13027,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const rows=dados?.ordens||[];
         lista.innerHTML='<h2 style="margin-top:20px">Ordens de Serviço vigentes e próximas</h2>';
         if(!rows.length){lista.insertAdjacentHTML('beforeend','<div class="state-card">Não há Ordens de Serviço vigentes ou previstas até o fim do próximo mês.</div>');return;}
-        lista.insertAdjacentHTML('beforeend','<div class="os-ft-table-wrap"><table class="os-ft-table"><thead><tr><th>PERÍODO</th><th>Nº DA OS</th><th>TÍTULO</th><th>FOCO</th>'+(dados.pode_editar?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+rows.map((o,i)=>`<tr><td>${esc(br(o.inicio))} a ${esc(br(o.termino))}</td><td>${esc(o.numero)}</td><td>${esc(o.titulo)}</td><td>${esc(o.foco)}</td>${dados.pode_editar?`<td><div class="op-actions"><button class="btn-page" data-os-editar="${i}">EDITAR</button><button class="btn-page" data-os-cancelar="${i}">CANCELAR OS</button></div></td>`:''}</tr>`).join('')+'</tbody></table></div>');
+        lista.insertAdjacentHTML('beforeend','<div class="os-ft-table-wrap"><table class="os-ft-table"><thead><tr><th>PERÍODO</th><th>Nº DA OS</th><th>TÍTULO</th><th>MODALIDADE</th>'+(dados.pode_editar?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+rows.map((o,i)=>`<tr><td>${esc(br(o.inicio))} a ${esc(br(o.termino))}</td><td>${esc(o.numero)}</td><td>${esc(o.titulo)}</td><td>${esc(o.foco)}</td>${dados.pode_editar?`<td><div class="op-actions"><button class="btn-page" data-os-editar="${i}">EDITAR</button><button class="btn-page" data-os-cancelar="${i}">CANCELAR OS</button></div></td>`:''}</tr>`).join('')+'</tbody></table></div>');
         lista.querySelectorAll('[data-os-editar]').forEach(b=>b.addEventListener('click',()=>{montarEditor(rows[Number(b.dataset.osEditar)]);editor.scrollIntoView({block:'start'});}));
         lista.querySelectorAll('[data-os-cancelar]').forEach(b=>b.addEventListener('click',async()=>{const o=rows[Number(b.dataset.osCancelar)];if(!await confirmarToastFt('CANCELAR ORDEM DE SERVIÇO','Cancelar esta OS? Ela será retirada da lista ativa e seu histórico será preservado.')||!atual())return;b.disabled=true;try{await exec('cancelar',{id:o.id,revisao:o.revisao});await carregar('Ordem de Serviço cancelada.');}catch(err){msg.textContent=err.message||'Não foi possível cancelar.';b.disabled=false;}}));
       }
