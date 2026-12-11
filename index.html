@@ -8995,12 +8995,12 @@ async function epPreviaResenhaFt(){
   folgas.textContent='Escolha o pelotão e a data para ver as folgas e dispensas automáticas.';
   ferias.textContent='Escolha o pelotão e a data para consultar as férias do PAF.';
   afastamentosBox.textContent='Escolha o pelotão e a data para consultar LP, LTS, Conval e outros afastamentos.';
-  EP_RESENHA_AUTO_AUSENTES={pel:'',data:'',carregando:false,erro:'',re:new Set()};
+  EP_RESENHA_AUTO_AUSENTES={pel:'',data:'',carregando:false,erro:'',re:new Set(),pendencias:new Set()};
   if(gestorDisponibilidade){EP_RESENHA_GESTOR_DISP={pel:'',origens:[],data:'',carregando:false,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
   atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
   return;
  }
- EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:true,erro:'',re:new Set()};
+ EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:true,erro:'',re:new Set(),pendencias:new Set()};
  atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
  if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:true,erro:'',ausentes:new Set()};epAplicarListaGestorResenhaFt();}
  folgas.textContent='Consultando folgas e dispensas…';
@@ -9011,7 +9011,7 @@ async function epPreviaResenhaFt(){
   const afastamentosNaoFerias=r.afastamentos.filter(x=>normalizarTexto(x.tipo||'')!=='FERIAS'&&normalizarTexto(x.rotulo||'')!=='FERIAS');
   afastamentosBox.innerHTML=afastamentosNaoFerias.length?'<ul>'+afastamentosNaoFerias.map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(x.rotulo)+(normalizarTexto(x.tipo)==='OUTROS'&&x.detalhe?' — '+dsEscFt(x.detalhe):'')+'</li>').join('')+'</ul>':'Nenhum afastamento registrado para este pelotão e data.';
   const linhasFolga=(r.itens||[]).map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(epTiposFt[x.tipo])+'</li>')
-   .concat((r.bloqueiosEquipe||[]).map(x=>'<li>'+dsEscFt(x.nome)+' · '+dsEscFt(epTiposFt[x.tipo]||'Folga')+' pendente — policial bloqueado para compor equipe até decisão do pedido</li>'));
+   .concat((r.bloqueiosEquipe||[]).map(x=>'<li><strong>PENDENTE DE DECISÃO:</strong> '+dsEscFt(x.nome)+' — '+dsEscFt(epTiposFt[x.tipo]||x.tipo||'Folga')+'. O Sgt deve autorizar ou recusar; esta pendência bloqueia o envio da resenha.</li>'));
   folgas.innerHTML=(r.semDS?'<p>DS automática indisponível. Confira e lance manualmente, se necessário.</p>':'')+
    (linhasFolga.length?'<ul>'+linhasFolga.join('')+'</ul>':'<p>'+(r.semDS?'Nenhuma folga automática encontrada.':'Nenhuma folga ou dispensa automática encontrada.')+'</p>');
   let cursos=[],erroCursos='';
@@ -9032,6 +9032,8 @@ async function epPreviaResenhaFt(){
      let cursosFonte=origem===pel?cursos:await cursosBuscarResenhaFt(origem,data);
      if(!atual())return;
      const ausentesFonte=new Set();
+     // Pending requests keep the officer unavailable for team selection, but
+     // are separately treated as an unresolved decision, never as an absence.
      (consulta.itens||[]).concat(consulta.bloqueiosEquipe||[],consulta.afastamentos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
      (consulta.ferias||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
      (cursosFonte||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentesFonte.add(re);});
@@ -9044,7 +9046,7 @@ async function epPreviaResenhaFt(){
     }
     for(const fonte of ausentesPorFonte)fonte.forEach(re=>ausentes.add(re));
    }else{
-    (r.itens||[]).concat(r.bloqueiosEquipe||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
+    (r.itens||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
     (cursos||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
     (r.afastamentos||[]).concat(r.ferias||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivo);if(re)ausentes.add(re);});
    }
@@ -9054,9 +9056,11 @@ async function epPreviaResenhaFt(){
   const painelCursos=document.getElementById('cursosPreviaResenhaFt');if(painelCursos&&painelCursos.isConnected)painelCursos.innerHTML=erroCursos?'<p>Não foi possível confirmar os cursos. Verifique antes de enviar.</p>':cursos.length?'<ul>'+cursos.map(c=>'<li>'+escapar(c.nome)+' · Curso</li>').join('')+'</ul>':'Nenhum curso para este pelotão e data.';
   const efetivoAlvo=(APP.dadosResenha?.efetivoCadastro||APP.dadosResenha?.efetivoAtivo||[]);
   const ausentesDoPel=new Set();
-  (r.itens||[]).concat(r.bloqueiosEquipe||[],r.afastamentos||[],Array.isArray(r.ferias)?r.ferias:[],cursos||[]).forEach(x=>{
+  (r.itens||[]).concat(r.afastamentos||[],Array.isArray(r.ferias)?r.ferias:[],cursos||[]).forEach(x=>{
    const re=epPessoaPafReFt(x,efetivoAlvo);if(re)ausentesDoPel.add(re);
   });
+  const pendenciasDoPel=new Set();
+  (r.bloqueiosEquipe||[]).forEach(x=>{const re=epPessoaPafReFt(x,efetivoAlvo);if(re)pendenciasDoPel.add(re);});
   let erroAusencias=r.semDS?'Dispensas automáticas não confirmadas':erroCursos?'Cursos não confirmados':'';
   if(!Array.isArray(r.ferias)){
    if(gestorDisponibilidade){
@@ -9066,7 +9070,7 @@ async function epPreviaResenhaFt(){
     }catch(_){erroAusencias='Férias não confirmadas';}
    }else erroAusencias='Férias não confirmadas';
   }
-  EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:erroAusencias,re:ausentesDoPel};
+  EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:erroAusencias,re:new Set([...ausentesDoPel,...pendenciasDoPel]),pendencias:pendenciasDoPel};
   if(APP.resenhaEdicao)epAplicarListaEdicaoResenhaFt();
   atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
   if(r.ferias===null){
@@ -9079,7 +9083,7 @@ async function epPreviaResenhaFt(){
   }
  }catch(err){
   if(!atual())return;
-  EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:err.message||'Falha ao consultar ausências',re:new Set()};
+  EP_RESENHA_AUTO_AUSENTES={pel,data,carregando:false,erro:err.message||'Falha ao consultar ausências',re:new Set(),pendencias:new Set()};
   if(APP.resenhaEdicao)epAplicarListaEdicaoResenhaFt();
   atualizarDisposicaoCiaFtResenha();atualizarResumoNaoEmpenhadosResenha();
   if(!APP.resenhaEdicao){EP_RESENHA_GESTOR_DISP={pel,origens,data,carregando:false,erro:'Afastamentos não conferidos',ausentes:new Set()};epAplicarListaGestorResenhaFt({erro:err.message||'falha na consulta'});}
@@ -16577,10 +16581,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       document.querySelectorAll('#formResenhaEscala [data-tipo="FT"] .pm-select, #formResenhaEscala [data-tipo="ROCAM"] .pm-select, #formResenhaEscala [data-tipo="DISPOSICAO_CIA_FT"] .pm-select, #formResenhaEscala [data-tipo="FOLGA_DISPENSA"] .pm-select, #formResenhaEscala [data-tipo="AFASTAMENTO"] .pm-select').forEach(sel=>{
         const re=epChaveReGestorFt(sel.value);if(re)empenhados.add(re);
       });
-      const ausentes=st.re instanceof Set?st.re:new Set();
+      const ausentes=st.re instanceof Set?new Set(st.re):new Set(),pedidosAguardando=st.pendencias instanceof Set?st.pendencias:new Set();
+      pedidosAguardando.forEach(re=>ausentes.delete(re));
       const pendentes=roster.filter(pm=>{const re=epChaveReGestorFt(pm.re);return re&&!ausentes.has(re)&&!empenhados.has(re);});
       painel.innerHTML='<strong>Policiais de serviço sem empenho ('+pendentes.length+')</strong>'+
-        (pendentes.length?'<ul>'+pendentes.map(pm=>'<li>'+escapar(pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto].filter(Boolean).join(' '))+'</li>').join('')+'</ul>':'<div>Todos estão empenhados, à disposição, afastados ou em folga/dispensa.</div>');
+        (pendentes.length?'<ul>'+pendentes.map(pm=>'<li>'+escapar(pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto].filter(Boolean).join(' '))+(pedidosAguardando.has(epChaveReGestorFt(pm.re))?' — SOLICITAÇÃO DE FOLGA PENDENTE: decisão obrigatória antes do envio':'')+'</li>').join('')+'</ul>':'<div>Todos estão empenhados, à disposição, afastados ou em folga/dispensa.</div>')+
+        (pedidosAguardando.size?'<div class="resenha-alerta"><strong>Envio bloqueado:</strong> há solicitação(ões) de folga aguardando autorização ou recusa do Sgt.</div>':'');
     }
 
 
@@ -16610,14 +16616,23 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if(!origensUnicas.length)throw Error('Selecione ao menos um efetivo para conferir a cobertura da resenha.');
       const dados=APP.dadosResenha||{}, cadastro=dados.efetivoCadastro||dados.efetivoAtivo||[];
       const ausentes=new Set();
+      const pendencias=[];
       for(const origem of origensUnicas){
         const fonte=fontes.fontes.get(origem),r=fonte?.integracao,cursos=fonte?.cursos;
         if(!r||!Array.isArray(r.itens)||!Array.isArray(r.afastamentos)||!Array.isArray(r.bloqueiosEquipe)||!Array.isArray(cursos))
           throw Error('Não foi possível confirmar folgas, afastamentos e cursos do '+origem+'. A resenha não foi gravada.');
-        (r.itens||[]).concat(r.bloqueiosEquipe||[],r.afastamentos||[],r.ferias||[],cursos||[]).forEach(x=>{
+        (r.bloqueiosEquipe||[]).forEach(x=>{
+          const re=epPessoaPafReFt(x,cadastro),pm=cadastro.find(p=>epChaveReGestorFt(p.re)===re);
+          pendencias.push({id:x.id,re:x.re||re,nome:pm?.rotulo||x.nome||'Policial sem identificação',tipo:x.tipo||'Folga',pel:origem,data});
+        });
+        (r.itens||[]).concat(r.afastamentos||[],r.ferias||[],cursos||[]).forEach(x=>{
           const re=epPessoaPafReFt(x,cadastro);if(re)ausentes.add(re);
         });
         if(origem==='ADM')epPafAusentesGestorFt(fonte.paf,'ADM',cadastro,data).forEach(re=>ausentes.add(re));
+      }
+      if(pendencias.length){
+        const erro=new Error('Há solicitação(ões) de folga aguardando decisão. Resolva cada pedido na janela de pendências para continuar.');
+        erro.code='RESENHA_FOLGA_PENDENTE';erro.pendencias=pendencias;erro.pel=pelBase;erro.data=data;throw erro;
       }
       const escalados=new Set((payload.selecionadosResenha||[]).map(epChaveReFt).filter(Boolean));
       const roster=cadastro.filter(pm=>origensUnicas.includes(epChavePelResenhaFt(pm.pelotao))&&pm.ativo!==false&&
@@ -16628,6 +16643,62 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const nomes=pendentes.map(pm=>pm.rotulo||[pm.postoGrad,pm.nomeGuerra||pm.nomeCompleto].filter(Boolean).join(' '));
         throw Error('Resenha sem empenho: '+nomes.join(', ')+'. Inclua cada policial em equipe, à disposição, folga/dispensa ou afastamento antes de enviar.');
       }
+    }
+
+    function epDialogoPendenciasResenhaFt(){
+      let d=document.getElementById('resenhaPendenciasFolgaDialog');
+      if(d)return d;
+      d=document.createElement('dialog');d.id='resenhaPendenciasFolgaDialog';d.className='oc-ft-dialogo resenha-cal-dialogo';
+      d.setAttribute('aria-labelledby','resenhaPendenciasFolgaTitulo');
+      d.innerHTML='<div class="oc-ft-dialogo-topo resenha-cal-topo"><h2 id="resenhaPendenciasFolgaTitulo">Solicitações de folga pendentes</h2><div class="oc-ft-dialogo-acoes"><button type="button" class="btn-page" data-pendencias-fechar>FECHAR</button></div></div><p data-pendencias-intro role="status"></p><div data-pendencias-lista></div>';
+      document.body.appendChild(d);
+      d.querySelector('[data-pendencias-fechar]').addEventListener('click',()=>d.close());
+      d.addEventListener('click',async ev=>{
+        const btn=ev.target.closest('[data-pendencia-decisao]');if(!btn||btn.disabled)return;
+        const idx=Number(btn.dataset.indice),lista=d._pendencias||[],pedido=lista[idx];if(!pedido?.id)return;
+        const decisao=btn.dataset.pendenciaDecisao;d.querySelectorAll('[data-pendencia-decisao]').forEach(b=>b.disabled=true);
+        btn.textContent=decisao==='APROVADA'?'APROVANDO...':'RECUSANDO...';
+        try{
+          await ocFtApi('espaco_pel_decidir',{pel:pedido.pel,data:pedido.data,id:pedido.id,decisao});
+          lista.splice(idx,1);d._pendencias=lista;
+          await epPreviaResenhaFt();
+          epRenderizarPendenciasResenhaFt(d);
+          if(!lista.length){
+            d.querySelector('[data-pendencias-intro]').textContent='Todas as decisões foram registradas. A Resenha foi atualizada: folgas aprovadas serão incluídas automaticamente; policiais com pedidos recusados ficam disponíveis para empenho. Confira a cobertura e envie novamente.';
+            mostrarToastFt('Decisão registrada','A Resenha foi atualizada. Confira os policiais recusados e tente enviar novamente.','sucesso');
+          }else mostrarToastFt('Decisão registrada','Ainda há solicitações pendentes nesta Resenha.','sucesso');
+        }catch(err){
+          mostrarToastFt('Não foi possível decidir',err.message||String(err),'erro');
+          epRenderizarPendenciasResenhaFt(d);
+        }
+      });
+      return d;
+    }
+    function epPodeDecidirPendenciasResenhaFt(pel){
+      const u=APP.usuario||{},papel=[u.perfilAcesso,u.funcao,u.funcaoApp,u.perfil].map(x=>normalizarTexto(x||'')).join(' ');
+      const sgt=/SGT|SARGENTO/.test(normalizarTexto(u.postoGrad||u.graduacao||''));
+      const proprio=epChavePelResenhaFt(u.pelotao||u.pel||'');
+      return epGestorClienteFt()||/ENC\s*ADM|ENCARREGADO\s*ADM/.test(papel)||(sgt&&proprio===epChavePelResenhaFt(pel));
+    }
+    function epRenderizarPendenciasResenhaFt(d){
+      const lista=d._pendencias||[],host=d.querySelector('[data-pendencias-lista]');
+      if(!lista.length){host.innerHTML='<div class="oc-ft-retificacao"><strong>Decisões concluídas.</strong><p>Folgas aprovadas serão lançadas automaticamente. Se algum pedido foi recusado, empenhe o policial em equipe antes de enviar.</p></div>';return;}
+      const podeDecidir=lista.every(p=>epPodeDecidirPendenciasResenhaFt(p.pel));
+      host.innerHTML=lista.map((p,i)=>'<article class="oc-ft-retificacao" style="margin:10px 0"><strong>'+dsEscFt(p.nome)+'</strong><span> — RE '+dsEscFt(p.re||'')+'</span><p>'+dsEscFt(epTiposFt[p.tipo]||p.tipo||'Folga')+' · '+dsEscFt(dataISOParaBR(p.data||''))+' · '+dsEscFt(p.pel||'')+' Pel</p>'+(podeDecidir?'<div class="oc-ft-dialogo-acoes"><button type="button" class="btn-primary-soft" data-pendencia-decisao="APROVADA" data-indice="'+i+'">APROVAR FOLGA</button><button type="button" class="btn-page" data-pendencia-decisao="RECUSADA" data-indice="'+i+'">RECUSAR FOLGA</button></div>':'<p>Decisão disponível ao Sgt responsável pelo Pel, ao Enc Adm ou ao Gestor.</p>')+'</article>').join('');
+      d.querySelectorAll('[data-pendencia-decisao]').forEach(b=>b.disabled=false);
+    }
+    function epAbrirPendenciasResenhaFt(pendencias,pel,data){
+      const unicas=new Map();(pendencias||[]).forEach(p=>{if(p?.id)unicas.set(String(p.id),{...p,pel:p.pel||pel,data:p.data||data});});
+      if(!unicas.size)return false;
+      const d=epDialogoPendenciasResenhaFt();d._pendencias=Array.from(unicas.values());
+      d.querySelector('[data-pendencias-intro]').textContent='A resenha não será enviada enquanto houver pedido sem decisão. O Sgt responsável pelo Pel pode aprovar ou recusar aqui; o sistema atualizará as folgas e a disponibilidade após cada decisão.';
+      epRenderizarPendenciasResenhaFt(d);if(!d.open)d.showModal();return true;
+    }
+    async function epBuscarPendenciasResenhaFt(payload){
+      const pel=epChavePelResenhaFt(payload?.pelotao),data=String(payload?.dataEscala||'');
+      const origens=epGestorClienteFt()?epOrigensSelecionadasResenhaFt(payload.pelotao):[pel];
+      const consultas=await Promise.all(origens.map(async origem=>{const r=await epBuscarResenhaFt(origem,data);return (r.bloqueiosEquipe||[]).map(x=>({...x,pel:origem,data}));}));
+      return consultas.flat();
     }
 
 
@@ -16995,7 +17066,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           mostrarToastFt(edicaoAtual?'Resenha atualizada':'Resenha enviada',mensagem);
           void carregarCalendarioResenhaFt_();
         })
-        .catch(function(err) {
+        .catch(async function(err) {
+          if(err?.code==='RESENHA_FOLGA_PENDENTE'&&epAbrirPendenciasResenhaFt(err.pendencias,err.pel,err.data))return;
+          if(/solicita.{0,30}folga.{0,40}(pendente|aguardando decis[aã]o)|folga.{0,40}aguardando decis[aã]o/i.test(err?.message||'')){
+            try{const pendencias=await epBuscarPendenciasResenhaFt(payload);if(epAbrirPendenciasResenhaFt(pendencias,payload.pelotao,payload.dataEscala))return;}catch(_){}
+          }
           mostrarToastFt('Resenha não enviada', err.message || String(err));
         })
         .finally(function() {
