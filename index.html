@@ -9302,6 +9302,7 @@ function epMesclarResenhaFt(payload,auto){
         ICC: { arquivo: './icone-icc.png?v=132-icc-r1', alt: 'ICC' },
         CURSOS_CIA_FT: { arquivo:'./icone-cursos.png', alt:'' },
         OPERACOES_CIA_FT: { arquivo:'./icone-operacoes-ft.webp?v=147-operacoes', alt:'Operações' },
+        ORDENS_SERVICO_CIA_FT: { arquivo:'./icone-operacoes-ft.webp?v=147-operacoes', alt:'Ordens de Serviço' },
         AFASTAMENTOS_CIA_FT: { arquivo:'./icone-afastamentos-ft.png?v=146-afastamentos-r1', alt:'Afastamentos' },
         QUADRO_EFETIVO: { arquivo:'./icone-quadro-efetivo.svg', alt:'Quadro de Efetivo' },
         EAP: { arquivo: './icone-eap.png?v=138-eap-r1', alt: 'EAP' },
@@ -9401,6 +9402,7 @@ function epMesclarResenhaFt(payload,auto){
       if (modulo === 'ELABORACAO_ESCALA') { abrirElaboracaoEscalaFt(); return; }
       if (modulo === 'CURSOS_CIA_FT') { abrirCursosFt(); return; }
       if (modulo === 'OPERACOES_CIA_FT') { abrirOperacoesCiaFt(); return; }
+      if (modulo === 'ORDENS_SERVICO_CIA_FT') { abrirOrdensServicoCiaFt(); return; }
       if (modulo === 'AFASTAMENTOS_CIA_FT') { abrirAfastamentosFt(); return; }
       if (modulo === 'QUADRO_EFETIVO') { abrirQuadroEfetivoFt(); return; }
       if (modulo === 'GESTAO_CIA_FT') { abrirGestaoCiaFt(); return; }
@@ -12981,6 +12983,62 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       void atualizar();
     }
 
+    function podeAcessarOrdensServicoCiaFt(){return podeAcessarOperacoesCiaFt();}
+    function abrirOrdensServicoCiaFt(){
+      if(!podeAcessarOrdensServicoCiaFt())return abrirAcessoNegado('Ordens de Serviço');
+      window.scrollTo(0,0);
+      const app=document.getElementById('appConteudo');
+      app.innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Gestão da Cia FT</div><h1>ORDENS DE SERVIÇO</h1><p>Cadastre e consulte as OS vigentes e as previstas até o fim do próximo mês.</p></div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <section class="modal-card"><style>
+          .os-ft-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px;border:1px solid #d4dbe0;border-radius:12px;background:linear-gradient(155deg,#fff,#f7f9fa)}
+          .os-ft-form label{display:grid;min-width:0;gap:5px;font-size:12px;font-weight:800;color:#43566b}
+          .os-ft-form input,.os-ft-form select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:7px 10px;border:1px solid #d4dbe0;border-radius:9px;font:inherit;background:#fff;color:#17202a}
+          .os-ft-span2{grid-column:span 2}.os-ft-span3{grid-column:1/-1}.os-ft-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+          .os-ft-table-wrap{overflow:auto;margin-top:10px}.os-ft-table{width:100%;border-collapse:collapse;min-width:650px}.os-ft-table th,.os-ft-table td{padding:10px;border-bottom:1px solid #d9e0e4;text-align:left;vertical-align:middle}.os-ft-table th{background:#374247;color:#fff;font-size:11px}.os-ft-table td{font-size:13px}.os-ft-table .op-actions{margin:0}
+          @media(max-width:850px){.os-ft-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+          @media(max-width:520px){.os-ft-form{grid-template-columns:1fr}.os-ft-span2,.os-ft-span3{grid-column:auto}.os-ft-actions>*{width:100%}}
+        </style><div id="osFtMsg" class="state-card" role="status" aria-live="polite" style="margin-bottom:12px">Carregando Ordens de Serviço…</div><div id="osFtEditor"></div><div id="osFtLista"></div></section></div>`;
+      const msg=document.getElementById('osFtMsg'),editor=document.getElementById('osFtEditor'),lista=document.getElementById('osFtLista');
+      const exec=(acao,d={})=>rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:acao,p_dados:d});
+      const esc=v=>escapar(String(v??'')),br=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'—';
+      const atual=()=>msg.isConnected;
+      let dados=null;
+      function montarEditor(reg={}){
+        if(!dados?.pode_editar){editor.replaceChildren();return;}
+        editor.innerHTML=`<h2>${reg.id?'Editar Ordem de Serviço':'Incluir Nova Ordem de Serviço'}</h2><form class="os-ft-form" id="osFtForm">
+          <label>Data de início<input name="inicio" type="date" required value="${esc(reg.inicio||'')}"></label>
+          <label>Data de término<input name="termino" type="date" required value="${esc(reg.termino||'')}"></label>
+          <label>Nº da OS<input name="numero" maxlength="80" required value="${esc(reg.numero||'')}"></label>
+          <label>Foco<select name="foco" required><option value="FT" ${reg.foco==='FT'?'selected':''}>FT</option><option value="ROCAM" ${reg.foco==='ROCAM'?'selected':''}>ROCAM</option><option value="FT/ROCAM" ${reg.foco==='FT/ROCAM'?'selected':''}>FT/ROCAM</option></select></label>
+          <label class="os-ft-span3">Título da OS<input name="titulo" maxlength="200" required value="${esc(reg.titulo||'')}"></label>
+          <div class="os-ft-actions">${reg.id?'<button type="button" class="btn-page" data-os-voltar>VOLTAR</button>':''}<button type="submit" class="btn-primary-soft">${reg.id?'SALVAR ALTERAÇÕES':'CADASTRAR ORDEM DE SERVIÇO'}</button></div>
+        </form>`;
+        const form=editor.querySelector('form');
+        editor.querySelector('[data-os-voltar]')?.addEventListener('click',()=>montarEditor());
+        form.addEventListener('submit',async e=>{
+          e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type=submit]');
+          const d=Object.fromEntries(new FormData(f));if(d.termino<d.inicio){msg.textContent='A data de término não pode ser anterior à data de início.';return;}
+          b.disabled=true;msg.textContent='Salvando Ordem de Serviço…';
+          try{await exec('salvar',{...d,id:reg.id||null,revisao:reg.revisao||null});await carregar('Ordem de Serviço salva.');}
+          catch(err){msg.textContent=err.message||'Não foi possível salvar.';b.disabled=false;}
+        });
+      }
+      function desenharLista(){
+        const rows=dados?.ordens||[];
+        lista.innerHTML='<h2 style="margin-top:20px">Ordens de Serviço vigentes e próximas</h2>';
+        if(!rows.length){lista.insertAdjacentHTML('beforeend','<div class="state-card">Não há Ordens de Serviço vigentes ou previstas até o fim do próximo mês.</div>');return;}
+        lista.insertAdjacentHTML('beforeend','<div class="os-ft-table-wrap"><table class="os-ft-table"><thead><tr><th>PERÍODO</th><th>Nº DA OS</th><th>TÍTULO</th><th>FOCO</th>'+(dados.pode_editar?'<th>AÇÕES</th>':'')+'</tr></thead><tbody>'+rows.map((o,i)=>`<tr><td>${esc(br(o.inicio))} a ${esc(br(o.termino))}</td><td>${esc(o.numero)}</td><td>${esc(o.titulo)}</td><td>${esc(o.foco)}</td>${dados.pode_editar?`<td><div class="op-actions"><button class="btn-page" data-os-editar="${i}">EDITAR</button><button class="btn-page" data-os-cancelar="${i}">CANCELAR OS</button></div></td>`:''}</tr>`).join('')+'</tbody></table></div>');
+        lista.querySelectorAll('[data-os-editar]').forEach(b=>b.addEventListener('click',()=>{montarEditor(rows[Number(b.dataset.osEditar)]);editor.scrollIntoView({block:'start'});}));
+        lista.querySelectorAll('[data-os-cancelar]').forEach(b=>b.addEventListener('click',async()=>{const o=rows[Number(b.dataset.osCancelar)];if(!await confirmarToastFt('CANCELAR ORDEM DE SERVIÇO','Cancelar esta OS? Ela será retirada da lista ativa e seu histórico será preservado.')||!atual())return;b.disabled=true;try{await exec('cancelar',{id:o.id,revisao:o.revisao});await carregar('Ordem de Serviço cancelada.');}catch(err){msg.textContent=err.message||'Não foi possível cancelar.';b.disabled=false;}}));
+      }
+      async function carregar(mensagem=''){
+        msg.textContent='Carregando Ordens de Serviço…';
+        try{dados=await exec('listar',{});if(!atual())return;montarEditor();desenharLista();msg.textContent=mensagem||`Exibindo OS vigentes e previstas de ${br(dados.hoje)} até ${br(dados.fim_janela)}.`;}
+        catch(err){if(!atual())return;editor.replaceChildren();lista.innerHTML=`<div class="state-card">Não foi possível carregar as Ordens de Serviço: ${esc(err.message)}</div><button class="btn-page" id="osFtRetry">TENTAR NOVAMENTE</button>`;lista.querySelector('#osFtRetry')?.addEventListener('click',()=>carregar());}
+      }
+      void carregar();
+    }
+
     function podeAcessarAfastamentosFt() {
       const perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
       return /^(?:GESTOR(?:_FT|_TEC(?:_FT)?|_TECNICO(?:_FT)?)?|ADM_GERAL|ADMINISTRADOR_GERAL|ACESSO_TOTAL|ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|AUX_ADM(?:_FT)?|AUXILIAR_ADM_FT|AUXILIAR_ADMINISTRATIVO|CMT_CIA(?:_FT)?|COMANDANTE_CIA(?:_FT)?|COMANDANTE_DE_CIA)$/.test(perfil);
@@ -13508,6 +13566,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         [podeAcessarAfastamentosFt(), 'AFASTAMENTOS_CIA_FT','AFASTAMENTOS','LP, LTS, Conval, etc'],
         [podeAcessarCursosFt(), 'CURSOS_CIA_FT','CURSOS','Registre e acompanhe os cursos do efetivo.'],
         [podeAcessarOperacoesCiaFt(), 'OPERACOES_CIA_FT','OPERAÇÕES','Planejamento e lembretes das operações da FT.'],
+        [podeAcessarOrdensServicoCiaFt(), 'ORDENS_SERVICO_CIA_FT','ORDENS DE SERVIÇO','Cadastre OS vigentes e direcionamentos adicionais para a escala.'],
         [podeConsultarArmarioCliente(), 'CONSULTAS_P4','CONSULTAS P/4','Localize armários e materiais do efetivo.'],
         [entPodeGerir(), 'ENTREVISTAS_FT','CANDIDATURAS À CIA FT','Consulte fichas e gerencie as entrevistas.'],
         [gestorAuditoria, 'AUDITORIA_SISTEMA','AUDITORIA DO SISTEMA','Consulte acessos, ações e erros registrados.']
