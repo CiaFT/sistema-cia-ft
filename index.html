@@ -27,7 +27,7 @@ VERSÃO V1.5.0 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Inclui a estrutura inicial do módulo COP para análise, rótulo e auditoria de vídeos.
 - Espelha o efetivo diretamente do CADASTRO GERAL em todas as funções.
 - Exibe a relação final da DEJEM com escalados e excedentes até sexta-feira às 23h59.
-- Só contabiliza e envia ao P3 horários com dupla completa; inscrições isoladas não constituem escala.
+- Contabiliza duplas e trios com ao menos um Sgt na DEJEM ROCAM; inclui reabertura emergencial pelo Gestor.
 - Amplia a foto no card aberto pela Consulta do Efetivo, com ajuste responsivo.
 - Permite excluir Resenhas apenas do painel, preservando registro e auditoria na planilha.
 - Restringe a gestão de Viaturas ao Gestor, Enc Adm e Aux Adm individualmente designado como P/4.
@@ -12275,11 +12275,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const d = APP.dadosDejemRocam;
       if (!box || !d || !d.ciclo) return;
       const cap = d.capacidades || {};
-      const prazoTexto = cap.prazoEncerrado ? 'INSCRIÇÕES ENCERRADAS' : 'INSCRIÇÕES ABERTAS';
+      const prazoTexto = cap.emergenciaAberta ? 'INSCRIÇÕES REABERTAS • EMERGÊNCIA' : cap.prazoEncerrado ? 'INSCRIÇÕES ENCERRADAS' : 'INSCRIÇÕES ABERTAS';
       box.innerHTML = `
         <section class="dejem-status">
-          <div><h2>Período de inscrições: ${escapar(d.ciclo.inicioBR)} a ${escapar(d.ciclo.fimBR)}</h2><p>Somente dois policiais no mesmo dia e horário formam uma escala ROCAM. Uma inscrição isolada não será contabilizada nem enviada ao P3.</p></div>
-          <div class="dejem-deadline ${cap.prazoEncerrado ? 'fechado' : ''}">${prazoTexto}<strong>Limite: ${escapar(d.ciclo.limiteBR)}</strong></div>
+          <div><h2>Período de inscrições: ${escapar(d.ciclo.inicioBR)} a ${escapar(d.ciclo.fimBR)}</h2><p>Formam equipe uma dupla ou um trio com ao menos um Sgt. Inscrições isoladas e trios sem Sgt não são confirmados.</p></div>
+          <div class="dejem-deadline ${cap.prazoEncerrado&&!cap.emergenciaAberta ? 'fechado' : ''}">${prazoTexto}<strong>Limite normal: ${escapar(d.ciclo.limiteBR)}</strong></div>
         </section>
         ${cap.somenteConsulta ? '<div class="resenha-edicao-banner" style="margin:12px 0;padding:12px 14px;border:1px solid #cbd5e1;background:#f1f5f9;border-radius:12px;color:#334155"><strong>AUXILIAR ADMINISTRATIVO — CONSULTA E FECHAMENTO</strong><br>Este perfil pode consultar a escala, fechar após o encerramento das inscrições e emitir os relatórios. Inscrições continuam restritas às modalidades ROCAM e DUQUE.</div>' : ''}
         <div class="dejem-days">${(d.dias || []).map(function(dia) { return montarDiaDejemRocam(dia, d); }).join('')}</div>
@@ -12312,9 +12312,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const inscricoes = (dados.inscricoes || []).filter(function(item) { return item.dataISO === dia.dataISO && item.horario === horario; })
         .sort(function(a, b) { return Number(a.posicao || 0) - Number(b.posicao || 0); });
       const ocupadas = inscricoes.length;
+      const trioComSgt=ocupadas===3&&inscricoes.some(function(item){return item.categoria==='SGT'||/SGT|SUBTEN/i.test(item.postoGrad||'');});
       const situacao = ocupadas === 0 ? 'SEM INSCRITOS' :
         (ocupadas === 1 ? 'AGUARDANDO DUPLA' :
-          (ocupadas === 2 ? 'DUPLA VÁLIDA' : 'DECISÃO NO FECHAMENTO'));
+          (ocupadas === 2 ? 'DUPLA VÁLIDA' : trioComSgt?'TRIO VÁLIDO':'TRIO SEM SGT • AJUSTAR'));
       return '<div class="dejem-slot"><div class="dejem-slot-head"><strong>' + escapar(horario) + 'h</strong><span>' + ocupadas + '/3 INSCRIÇÕES • ' + situacao + '</span></div><div class="dejem-vagas">' +
         [1,2,3].map(function(posicao) {
           const item = inscricoes.find(function(registro) { return Number(registro.posicao) === posicao; }) || null;
@@ -12328,7 +12329,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const cap = dados.capacidades || {};
       const usuarioRe = normalizarReClienteFrequencia(dados.usuarioRe || '');
       const proprio = item && normalizarReClienteFrequencia(item.re || '') === usuarioRe;
-      const podeExcluir = item && cap.podeExcluirNoFechamento && inscricoesSlot.length > 2;
+      const trioComSgt=inscricoesSlot.length===3&&inscricoesSlot.some(function(x){return x.categoria==='SGT'||/SGT|SUBTEN/i.test(x.postoGrad||'');});
+      const podeExcluir = item && cap.podeExcluirNoFechamento && inscricoesSlot.length > 2 && !trioComSgt;
       let conteudo = '<div class="dejem-empty">' + (extra ? 'Vaga extra disponível' : 'Vaga disponível') + '</div>';
       let acao = '';
       if (item) {
@@ -12396,19 +12398,34 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
     function montarFechamentoDejemRocam(dados) {
       const cap = dados.capacidades || {};
+      if(cap.emergenciaAberta){
+        if(!cap.podeAcaoEmergencia)return '<div class="dejem-close"><h3>Ciclo reaberto em caráter emergencial</h3><p>O Gestor reabriu as inscrições. Aguarde o encerramento do ciclo pelo Gestor para a geração dos resumos.</p></div>';
+        const excesso=(dados.slotsComExcesso||[]).length>0;
+        return '<div class="dejem-close '+(excesso?'excesso':'')+'"><h3>Inscrições reabertas — controle do Gestor</h3><p>'+(excesso?'Ajuste os trios sem Sgt nos horários: <strong>'+escapar((dados.slotsComExcesso||[]).join(', '))+'</strong>. Exclua um inscrito em cada horário até formar dupla ou trio com Sgt.':'Ao encerrar, serão confirmadas as duplas e os trios com ao menos um Sgt; os resumos do ciclo serão atualizados para o P3.')+'</p><button type="button" onclick="confirmarAcaoEmergenciaDejemRocam(this)" '+(cap.podeFechar?'':'disabled')+'>ENCERRAR CICLO E GERAR RESUMOS</button></div>';
+      }
+      const botaoEmergencia=cap.podeAcaoEmergencia?'<div class="dejem-close"><h3>Reabertura emergencial</h3><p>Em caso de necessidade após quinta-feira às 12h, reabra as inscrições neste ciclo. O mesmo botão servirá depois para encerrar e gerar os resumos.</p><button type="button" onclick="confirmarAcaoEmergenciaDejemRocam(this)">REABRIR INSCRIÇÕES</button></div>':'';
       if (!cap.prazoEncerrado) return '<div class="dejem-close"><h3>Fechamento semanal</h3><p>O fechamento administrativo será liberado após ' + escapar(dados.ciclo.limiteBR || '') + '.</p><button type="button" disabled>AGUARDANDO O PRAZO</button></div>';
-      if (!cap.podeExcluirNoFechamento && !cap.podeFechar) return '<div class="dejem-close"><h3>Inscrições encerradas</h3><p>A escala aguarda conferência e fechamento administrativo.</p></div>';
+      if (!cap.podeExcluirNoFechamento && !cap.podeFechar) return '<div class="dejem-close"><h3>Inscrições encerradas</h3><p>A escala aguarda conferência e fechamento administrativo.</p></div>'+botaoEmergencia;
       const excessos = dados.slotsComExcesso || [];
       return '<div class="dejem-close ' + (excessos.length ? 'excesso' : '') + '"><h3>Fechamento semanal</h3><p>' +
-        (excessos.length ? 'Existem três inscritos em: <strong>' + escapar(excessos.join(', ')) + '</strong>. Exclua um policial de cada horário antes do fechamento.' : 'Somente horários com exatamente dois policiais serão confirmados e enviados ao P3. Inscrições isoladas serão ignoradas automaticamente.') +
-        '</p><button type="button" onclick="confirmarFechamentoDejemRocam(this)" ' + (cap.podeFechar ? '' : 'disabled') + '>FECHAR E GERAR RESUMO P3</button></div>';
+        (excessos.length ? 'Ajuste estes horários: <strong>' + escapar(excessos.join(', ')) + '</strong>. Trio só é válido quando inclui ao menos um Sgt; exclua um inscrito nos demais trios.' : 'Serão confirmadas as duplas e os trios que tenham ao menos um Sgt. Inscrições isoladas e trios sem Sgt serão ignorados automaticamente.') +
+        '</p><button type="button" onclick="confirmarFechamentoDejemRocam(this)" ' + (cap.podeFechar ? '' : 'disabled') + '>FECHAR E GERAR RESUMO P3</button></div>'+botaoEmergencia;
     }
 
 
     function confirmarFechamentoDejemRocam(botao) {
       const d = APP.dadosDejemRocam || {};
-      confirmarToastFt('FECHAR DEJEM ROCAM', 'Após o fechamento, somente as duplas completas serão confirmadas. Inscrições isoladas serão marcadas como não escaladas e não irão ao P3. Deseja continuar?', { confirmar: 'FECHAR ESCALA', cancelar: 'CANCELAR' }).then(function(confirmado) {
+      confirmarToastFt('ENCERRAR CICLO DEJEM ROCAM', 'Serão confirmadas as duplas e os trios que tenham ao menos um Sgt. Inscrições isoladas e trios sem Sgt não serão enviados nos resumos. Deseja encerrar o ciclo e gerar os dados para o P3?', { confirmar: 'ENCERRAR E GERAR RESUMOS', cancelar: 'CANCELAR' }).then(function(confirmado) {
         if (confirmado) executarAcaoDejemRocam('fechar_dejem_rocam', { cicloId: d.ciclo && d.ciclo.id }, botao, 'FECHANDO...');
+      });
+    }
+
+    function confirmarAcaoEmergenciaDejemRocam(botao){
+      const d=APP.dadosDejemRocam||{},cap=d.capacidades||{};
+      if(!cap.podeAcaoEmergencia)return;
+      if(cap.emergenciaAberta)return confirmarFechamentoDejemRocam(botao);
+      confirmarToastFt('REABRIR INSCRIÇÕES — EMERGÊNCIA','O prazo normal de quinta-feira às 12h já encerrou. Reabrir permitirá novas inscrições neste mesmo ciclo. Depois, use este mesmo botão para encerrar o ciclo e gerar os resumos para o P3.',{confirmar:'REABRIR INSCRIÇÕES',cancelar:'CANCELAR'}).then(function(confirmado){
+        if(confirmado)executarAcaoDejemRocam('reabrir_dejem_rocam',{cicloId:d.ciclo&&d.ciclo.id},botao,'REABRINDO...');
       });
     }
 
@@ -12494,7 +12511,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function montarTotaisDejemRocam(totais) {
-      return '<section class="dejem-panel"><div class="dejem-panel-head"><div><h3>Quantidade de escalas por policial</h3><p>Ordem hierárquica do Cadastro Geral. Os totais contabilizam somente policiais confirmados em duplas completas após o fechamento do ciclo.</p></div></div>' +
+      return '<section class="dejem-panel"><div class="dejem-panel-head"><div><h3>Quantidade de escalas por policial</h3><p>Ordem hierárquica do Cadastro Geral. Os totais contabilizam policiais confirmados em duplas ou trios com ao menos um Sgt, após o fechamento do ciclo.</p></div></div>' +
         '<div class="dejem-table-wrap"><table class="dejem-table"><thead><tr><th>POLICIAL</th><th>PEL</th><th>MÊS ATUAL</th><th>TOTAL DO ANO</th></tr></thead><tbody>' +
         (totais || []).map(function(item) { return '<tr><td>' + escapar([item.postoGrad,item.re,item.nomeGuerra].filter(Boolean).join(' ')) + '</td><td>' + escapar(item.pelotao || 'PEL NÃO INFORMADO') + '</td><td class="' + classeTotalDejemRocam(item.mesAtual) + '">' + Number(item.mesAtual || 0) + '</td><td class="' + classeTotalDejemRocam(item.totalAno) + '">' + Number(item.totalAno || 0) + '</td></tr>'; }).join('') +
         '</tbody></table></div></section>';
