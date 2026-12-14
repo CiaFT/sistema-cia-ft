@@ -7823,9 +7823,9 @@ async function dsAtualizarCaixaFt(forcar=false){
   dsSessaoFt=g; dsMomentoFt=Date.now(); const seq=++dsContagemFt;
  try{const resultados=await Promise.allSettled([dsRpcFt('contador'),ocFtApi('espaco_pel_mensagens_contador',{})]);const base=resultados[0].status==='fulfilled'?Number(resultados[0].value.total)||0:0;const folgas=resultados[1].status==='fulfilled'?Number(resultados[1].value.total)||0:0;const total=base+folgas;if(seq===dsContagemFt&&APP.usuario&&g===APP.sessaoGeracao){b.querySelector('span').textContent=total?(total>99?'99+':total):'';b.setAttribute('aria-label',total?'Caixa de Entrada: '+total+' pendência(s)':'Caixa de Entrada');}}catch(_){}
 }
-function dsPaginaFt(titulo,descricao,voltar){
+function dsPaginaFt(titulo,descricao,voltar,chamada='Formulários PMESP'){
  window.scrollTo(0,0);
- document.getElementById('appConteudo').innerHTML='<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Formulários PMESP</div><h1>'+titulo+'</h1><p>'+descricao+'</p></div><div class="page-actions"><button class="btn-page" onclick="'+voltar+'">VOLTAR</button></div></div></div><div id="dsCorpoFt" class="modal-card" aria-live="polite"></div></div>';
+ document.getElementById('appConteudo').innerHTML='<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">'+escapar(chamada)+'</div><h1>'+titulo+'</h1><p>'+descricao+'</p></div><div class="page-actions"><button class="btn-page" onclick="'+voltar+'">VOLTAR</button></div></div></div><div id="dsCorpoFt" class="modal-card" aria-live="polite"></div></div>';
  return document.getElementById('dsCorpoFt');
 }
 function dsFormulariosFt(){
@@ -8958,7 +8958,7 @@ function epAvancaFt(d,n){return new Date(Date.parse(d+'T00:00:00Z')+86400000*n).
 function epAbrirFt(){
  const grupo=epGrupoClienteFt(),perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_'),encAdm=['ENC_ADM','ENC_ADM_FT','ENCARREGADO_ADM_FT','ENCARREGADO_ADMINISTRATIVO'].includes(perfil),pel=['1º PEL','2º PEL'].includes(grupo)?grupo:(epGestorClienteFt()||encAdm)?'1º PEL':'';
  if(!pel){abrirAcessoNegado('Espaço do Pel');return;}
- const h=dsPaginaFt('Espaço do Pel','Solicitações de folga e calendário do pelotão.','abrirHome()');
+ const h=dsPaginaFt('Espaço do Pel','Solicitações de folga e calendário do pelotão.','abrirHome()','Gestão de Folgas do Pel');
  epRenderAgendaFt(h,pel,'',false);
 }
 async function epRenderAgendaFt(h,pel,data,adm){
@@ -12983,7 +12983,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       };
       function desenharCalendario(){
         const hoje=String(dados?.hoje||isoHoje()), primeira=addDias(hoje,-((new Date(hoje+'T12:00:00Z').getUTCDay()+5)%7));
-        const lista=(dados?.operacoes||[]).filter(o=>!o.cancelado), hojeOps=lista.filter(o=>o.data===hoje), hojePrazos=lista.filter(o=>o.data_limite===hoje);
+        const lista=(dados?.operacoes||[]).filter(o=>!o.cancelado&&o.data>=hoje), hojeOps=lista.filter(o=>o.data===hoje), hojePrazos=lista.filter(o=>o.data_limite===hoje);
         let avisos=[];
         if(hojePrazos.length)avisos.push('<strong>Prazo limite para envio hoje:</strong> '+hojePrazos.map(o=>`${esc(o.nome)} — até ${esc(o.hora_limite)}`).join('; '));
         if(hojeOps.length)avisos.push('<strong>Operação hoje:</strong> '+hojeOps.map(o=>`${esc(o.nome)} — revista às ${esc(o.hora_apresentacao)}, ${esc(o.local_revista)}`).join('; '));
