@@ -7268,6 +7268,28 @@ Banco de dados: Google Sheets.
       object-fit: contain !important;
       filter: none;
     }
+    /* Compensacao visual dos simbolos; a altura da faixa dos icones permanece fixa. */
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button:is(
+      [data-modulo="ESPACO_PEL"], [data-modulo="ROTINAS_OPERACIONAIS"],
+      [data-modulo="DEPOIMENTOS_AUDIENCIAS"], [data-modulo="CONSULTA_EFETIVO"],
+      [data-modulo="VIATURAS"], [data-modulo="VALORIZACAO_POLICIAL"]
+    ) .menu-icon {
+      width: min(100%, var(--home-icon-optical-width)) !important;
+      min-width: 0 !important;
+    }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button:is(
+      [data-modulo="ESPACO_PEL"], [data-modulo="ROTINAS_OPERACIONAIS"],
+      [data-modulo="DEPOIMENTOS_AUDIENCIAS"], [data-modulo="CONSULTA_EFETIVO"],
+      [data-modulo="VIATURAS"], [data-modulo="VALORIZACAO_POLICIAL"]
+    ) .menu-icon img {
+      max-width: 100% !important;
+    }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="ESPACO_PEL"] { --home-icon-optical-width: 58px; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="ROTINAS_OPERACIONAIS"] { --home-icon-optical-width: 63px; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="DEPOIMENTOS_AUDIENCIAS"] { --home-icon-optical-width: 72px; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="CONSULTA_EFETIVO"] { --home-icon-optical-width: 76px; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="VIATURAS"] { --home-icon-optical-width: 77px; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button[data-modulo="VALORIZACAO_POLICIAL"] { --home-icon-optical-width: 82px; }
     #appScreen .home-hero .home-panel .ft-menu-nome { font-size: 13px; }
     #appScreen .home-hero .home-panel .ft-menu-descricao { color: #4b5965; }
     #appScreen .page-header h1 { text-transform: uppercase; }
