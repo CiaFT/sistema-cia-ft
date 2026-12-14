@@ -7281,13 +7281,22 @@ Banco de dados: Google Sheets.
     }
     #appScreen .menu-card.menu-card-integral .ft-menu-nome,
     #appScreen .menu-card.menu-card-integral .home-aviso-pendente { display:none !important; }
-    #appScreen .menu-card.menu-card-integral .ft-menu-descricao {
-      display:block !important;
-      margin:6px 7px 2px !important;
-      color:#64748b !important;
-      font-size:11px !important;
-      line-height:1.25 !important;
-      text-align:left !important;
+    #appScreen .home-hero .menu-card.menu-card-integral .ft-menu-conteudo {
+      position: relative;
+      container-type: inline-size;
+    }
+    #appScreen .home-hero .menu-card.menu-card-integral .ft-menu-descricao {
+      display: block;
+      position: absolute;
+      z-index: 1;
+      inset: auto 5% 4.5%;
+      margin: 0;
+      color: #435365;
+      font-size: 10px;
+      font-size: min(11px, 5.7cqw);
+      line-height: 1.15;
+      text-align: left;
+      overflow-wrap: anywhere;
     }
     #appScreen .menu-card.menu-card-integral:hover { transform:translateY(-2px); background:transparent !important; border:0 !important; }
     #appScreen .page-header h1 { text-transform: uppercase; }
