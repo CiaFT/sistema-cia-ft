@@ -7280,8 +7280,15 @@ Banco de dados: Google Sheets.
       transform:none !important;
     }
     #appScreen .menu-card.menu-card-integral .ft-menu-nome,
-    #appScreen .menu-card.menu-card-integral .ft-menu-descricao,
     #appScreen .menu-card.menu-card-integral .home-aviso-pendente { display:none !important; }
+    #appScreen .menu-card.menu-card-integral .ft-menu-descricao {
+      display:block !important;
+      margin:6px 7px 2px !important;
+      color:#64748b !important;
+      font-size:11px !important;
+      line-height:1.25 !important;
+      text-align:left !important;
+    }
     #appScreen .menu-card.menu-card-integral:hover { transform:translateY(-2px); background:transparent !important; border:0 !important; }
     #appScreen .page-header h1 { text-transform: uppercase; }
     .dejem-day-head {
@@ -9308,7 +9315,13 @@ function epMesclarResenhaFt(payload,auto){
         ESPACO_PEL:'Solicite folgas e acompanhe seus pedidos.',
         AVISOS_CIA_FT:'Leia os comunicados e registre ciência.',
         RESENHA_DE_ESCALAS:'Consulte, preencha e envie as resenhas de serviço.',
-        ROTINAS_OPERACIONAIS:'Ocorrências, formulários, ICC, EAP e plano anual de férias.'
+        ROTINAS_OPERACIONAIS:'Ocorrências, formulários, ICC, EAP e plano anual de férias.',
+        CONSULTA_EFETIVO:'Consulta de informações do efetivo.',
+        DEJEM_ROCAM:'Solicitação de vagas e consultas.',
+        DEPOIMENTOS_AUDIENCIAS:'Audiências, depoimentos, citação e ciência.',
+        GESTAO_CIA_FT:'Acesso às ferramentas de gestão administrativa da Companhia.',
+        VIATURAS:'Consulta e gestão de frota das 4 rodas e 2 rodas.',
+        VALORIZACAO_POLICIAL:'Ações de valorização do efetivo da Cia FT.'
       };
       const unicos = new Map();
       menus.forEach(menu => {
@@ -13764,7 +13777,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function createForm(data,extra){
         police=asArray(data.efetivo).slice().sort((a,b)=>String(a.postoGrad||'').localeCompare(String(b.postoGrad||''),'pt-BR')||String(a.nomeGuerra||'').localeCompare(String(b.nomeGuerra||''),'pt-BR'));
         const res=extra?.resenhas?.dados?.resenhas||[],team={FT:[],ROCAM:[]},absenceItems=[],folgaItems=[],alerts=[];
-        res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].filter(Boolean).map(prefixoOperacionalEscala).join(' / '):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
+        res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].filter(Boolean).map(prefixoOperacionalEscala).join(' / '):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)&&!/(moto|viatura|vtr|prefixo)/i.test(f)),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
         const dia=new Date(data.data+'T12:00:00Z').getUTCDay(),keys=['dom','seg','ter','qua','qui','sex','sab'],dkey=keys[dia];
         const adm=asArray(data.escalaAdm).map(x=>`${x.funcao||'ADM'} | ${x.postoGrad||''} ${x.re||''} ${x.nomeGuerra||''} | ${x[dkey]||'sem lançamento'}`).join('\n');
         const allAbs=asArray(extra?.afastamentos?.afastamentos);const byRe=new Map(police.map(p=>[String(p.re).replace(/\D/g,''),p]));const unique=new Set(),lic=[],btl=[];
