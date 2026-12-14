@@ -7241,64 +7241,23 @@ Banco de dados: Google Sheets.
     }
     #appScreen .menu-card h3,
     #appScreen .menu-card .ft-menu-nome { text-transform: uppercase; }
-    /* Cartões integrais da página inicial: a arte enviada já contém moldura,
-       ícone, título e descrição. Mantém o cartão clicável e remove textos duplicados. */
-    #appScreen .menu-card.menu-card-integral {
-      min-height: 0 !important;
-      height: auto !important;
-      padding: 0 !important;
-      border: 0 !important;
-      border-radius: 18px !important;
-      background: transparent !important;
-      box-shadow: none !important;
-      overflow: visible !important;
-    }
-    #appScreen .menu-card.menu-card-integral::before { display:none !important; }
-    #appScreen .menu-card.menu-card-integral .ft-menu-conteudo {
-      display:block !important;
-      width:100% !important;
-    }
-    #appScreen .menu-card.menu-card-integral .menu-icon.menu-icon-integral {
-      display:block !important;
-      width:100% !important;
-      height:auto !important;
-      min-width:0 !important;
-      min-height:0 !important;
-      margin:0 !important;
-      flex:none !important;
-      font-size:0 !important;
-      line-height:0 !important;
-    }
-    #appScreen .menu-card.menu-card-integral .menu-icon-integral img {
-      display:block !important;
-      width:100% !important;
-      height:auto !important;
-      max-width:none !important;
-      max-height:none !important;
-      object-fit:contain !important;
-      filter:none !important;
-      transform:none !important;
-    }
-    #appScreen .menu-card.menu-card-integral .ft-menu-nome,
-    #appScreen .menu-card.menu-card-integral .home-aviso-pendente { display:none !important; }
-    #appScreen .home-hero .menu-card.menu-card-integral .ft-menu-conteudo {
-      position: relative;
-      container-type: inline-size;
-    }
-    #appScreen .home-hero .menu-card.menu-card-integral .ft-menu-descricao {
-      display: block;
-      position: absolute;
-      z-index: 1;
-      inset: auto 5% 4.5%;
-      margin: 0;
-      color: #435365;
-      font-size: 10px;
-      font-size: min(11px, 5.7cqw);
-      line-height: 1.15;
-      text-align: left;
+    /* Cartões do menu principal: símbolos independentes, títulos e descrições em HTML. */
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button {
+      background: #fff !important;
+      border: 1px solid #d7dee3 !important;
+      border-radius: 14px;
+      box-shadow: 0 3px 10px rgba(23,32,42,.05) !important;
+      padding: clamp(10px, 1.4vw, 16px);
       overflow-wrap: anywhere;
     }
-    #appScreen .menu-card.menu-card-integral:hover { transform:translateY(-2px); background:transparent !important; border:0 !important; }
+    #appScreen .home-hero .home-panel .menu-grid > .ft-menu-button:hover {
+      background: #f5f7f9 !important;
+      border-color: #aab8c2 !important;
+    }
+    #appScreen .home-hero .home-panel .ft-menu-conteudo { display: block; width: 100%; }
+    #appScreen .home-hero .home-panel .menu-icon img { filter: none; }
+    #appScreen .home-hero .home-panel .ft-menu-nome { font-size: 13px; }
+    #appScreen .home-hero .home-panel .ft-menu-descricao { color: #4b5965; }
     #appScreen .page-header h1 { text-transform: uppercase; }
     .dejem-day-head {
       display: grid !important;
@@ -9352,17 +9311,17 @@ function epMesclarResenhaFt(payload,auto){
       const iconeMenu = menu.id === 'MEUS_DADOS' ? '🪪' : (menu.icone || '•');
       const moduloMenu = normalizarModuloCliente(menu.id);
       const imagensMenu = {
-        VALORIZACAO_POLICIAL: { arquivo: './home-valorizacao-policial-140a0d5d9d5d.webp', alt: 'Valorização Policial', integral: true },
-        AVISOS_CIA_FT: { arquivo: './home-aviso-cia-ft-52af41c48e77.webp', alt: 'Avisos Cia FT', integral: true },
-        CONSULTA_EFETIVO: { arquivo: './home-consulta-efetivo-a0e99109556f.webp', alt: 'Consulta Efetivo', integral: true },
-        DEJEM_ROCAM: { arquivo: './home-dejem-rocam-8882c66527b4.webp', alt: 'DEJEM ROCAM', integral: true },
-        DEPOIMENTOS_AUDIENCIAS: { arquivo: './home-depoimentos-4ebf8894886c.webp', alt: 'Depoimentos e Audiências', integral: true },
-        ESCALAS_E_FOLGAS: { arquivo: './home-escalas-folgas-fc6195edf81b.webp', alt: 'Escalas e Folgas', integral: true },
-        ESPACO_PEL: { arquivo: './home-espaco-pel-2ce591b715e1.webp', alt: 'Espaço do Pelotão', integral: true },
-        GESTAO_CIA_FT: { arquivo: './home-gestao-cia-ft-a69f7d968124.webp', alt: 'Gestão da Cia FT', integral: true },
-        RESENHA_DE_ESCALAS: { arquivo: './home-resenha-escalas-dcaec1f41301.webp', alt: 'Resenha de Escalas', integral: true },
-        ROTINAS_OPERACIONAIS: { arquivo: './home-rotinas-operacionais-0bf1461311b4.webp', alt: 'Rotinas Operacionais', integral: true },
-        VIATURAS: { arquivo: './home-viaturas-a19b63c28d8b.webp', alt: 'Viaturas', integral: true },
+        VALORIZACAO_POLICIAL: { arquivo: './simbolo-home-valorizacao-policial-a65ac955ea.webp', alt: '' },
+        AVISOS_CIA_FT: { arquivo: './simbolo-home-avisos-cia-ft-3d1161defc.webp', alt: '' },
+        CONSULTA_EFETIVO: { arquivo: './simbolo-home-consulta-efetivo-8394737d9b.webp', alt: '' },
+        DEJEM_ROCAM: { arquivo: './simbolo-home-dejem-rocam-1695ee991f.webp', alt: '' },
+        DEPOIMENTOS_AUDIENCIAS: { arquivo: './simbolo-home-depoimentos-audiencias-a7e4437b36.webp', alt: '' },
+        ESCALAS_E_FOLGAS: { arquivo: './simbolo-home-escalas-e-folgas-7d939ca66c.webp', alt: '' },
+        ESPACO_PEL: { arquivo: './simbolo-home-espaco-pel-3d951d34f1.webp', alt: '' },
+        GESTAO_CIA_FT: { arquivo: './simbolo-home-gestao-cia-ft-b2a7900f74.webp', alt: '' },
+        RESENHA_DE_ESCALAS: { arquivo: './simbolo-home-resenha-de-escalas-ab9bc5011e.webp', alt: '' },
+        ROTINAS_OPERACIONAIS: { arquivo: './simbolo-home-rotinas-operacionais-c821e3cf8f.webp', alt: '' },
+        VIATURAS: { arquivo: './simbolo-home-viaturas-941b1a7a4f.webp', alt: '' },
         VALORIZACAO_POLICIAL_MES: {arquivo:'./icone-policial-do-mes.png',alt:'Policial do Mês'},
         VALORIZACAO_LMP_ELOGIOS: {arquivo:'./icone-lmp-elogios.png',alt:'Solicitações e acompanhamentos'},
         FORMULARIOS_PMESP: {arquivo:"./icone-formularios-pmesp.png",alt:"Formulários PMESP"},
@@ -9392,16 +9351,14 @@ function epMesclarResenhaFt(payload,auto){
         PLANO_ANUAL_FERIAS: { arquivo: './icone-ferias.png?v=20260930-r2', alt: 'Plano Anual de Férias' }
       };
       const imagemMenu = imagensMenu[moduloMenu] || null;
-      const classeCardIntegral = imagemMenu && imagemMenu.integral ? ' menu-card-integral' : '';
-      const classeIcone = imagemMenu && imagemMenu.integral ? 'menu-icon menu-icon-imagem menu-icon-integral' : 'menu-icon menu-icon-imagem';
       const blocoIcone = imagemMenu
-        ? '<div class="' + classeIcone + '"><img src="' + imagemMenu.arquivo + '" alt="' + imagemMenu.alt + '"></div>'
+        ? '<div class="menu-icon menu-icon-imagem"><img src="' + imagemMenu.arquivo + '" alt="' + imagemMenu.alt + '"></div>'
         : moduloMenu === 'COP'
           ? '<div class="menu-icon menu-icon-cop"><img src="./cop.png?v=1210" alt="Câmera operacional COP"></div>'
           : '<div class="menu-icon">' + iconeMenu + '</div>';
 
       if (modo !== true) return `
-        <div class="menu-card${classeCardIntegral}" data-modulo="${escaparAttr(menu.id)}" onclick="abrirModulo('${escaparAttr(menu.id)}')">
+        <div class="menu-card" data-modulo="${escaparAttr(menu.id)}" onclick="abrirModulo('${escaparAttr(menu.id)}')">
           ${blocoIcone}
           <h3>${escapar(menu.titulo || menu.id)}</h3>
           <p>${escapar(menu.descricao || '')}</p>
@@ -9409,7 +9366,7 @@ function epMesclarResenhaFt(payload,auto){
       `;
 
       return `
-        <button type="button" class="menu-card ft-menu-button${classeCardIntegral}" data-modulo="${escaparAttr(menu.id)}" onclick="abrirModulo('${escaparAttr(menu.id)}')">
+        <button type="button" class="menu-card ft-menu-button" data-modulo="${escaparAttr(menu.id)}" onclick="abrirModulo('${escaparAttr(menu.id)}')">
           <span class="ft-menu-conteudo">${blocoIcone.replace('<div class="menu-icon', '<span class="menu-icon').replace('</div>', '</span>')}
             <span class="ft-menu-nome">${escapar(menu.titulo || menu.id)}</span>
             <span class="ft-menu-descricao">${escapar(menu.descricao || '')}</span>
