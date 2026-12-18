@@ -16620,7 +16620,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lista=indisponivel?[]:base.filter(pm=>{
           const mod=normalizarTexto(pm.modalidadeNorm||pm.modalidade||'').replace(/[^A-Z0-9]/g,'');
           const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
-          return elegivel&&pm.ativo!==false&&epStatusSelecionavelPorDataResenhaFt(pm)&&(tipo!=='DISPOSICAO_CIA_FT'||epChavePelResenhaFt(pm.pelotao)===pel)&&!st.re.has(epChaveReGestorFt(pm.re));
+          return elegivel&&pm.ativo!==false&&epStatusSelecionavelPorDataResenhaFt(pm)&&(tipo!=='DISPOSICAO_CIA_FT'||epChavePelResenhaFt(pm.pelotao)===pel)&&
+            (!st.re.has(epChaveReGestorFt(pm.re))||(tipo==='AFASTAMENTO'&&anterior&&String(pm.re)===anterior));
         });
         epRenderSelectResenhaGestorFt(sel,lista,indisponivel?'Disponibilidade não confirmada':lista.length?'Selecione policial':'Nenhum policial disponível',indisponivel);
         if(anterior&&lista.some(pm=>epChaveReGestorFt(pm.re)===epChaveReGestorFt(anterior)))sel.value=anterior;
@@ -17091,7 +17092,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         FOLGA_DISPENSA: ['folgasDispensasWrap', registroFolgaDispensaBox, 40],
         AFASTAMENTO: ['afastamentosWrap', registroAfastamentoBox, 40]
       };
-      const itens = Array.isArray(payload.itens) ? payload.itens.filter(x=>!x.origemPelAuto&&!x.origemCursoAuto) : [];
+      const itensOriginais = Array.isArray(payload.itens) ? payload.itens : [];
+      const gruposAfastamentosValidos = new Set(agruparItensResenhaPorTipo(itensOriginais,'AFASTAMENTO')
+        .filter(g=>identificacaoAfastamentoResenhaFt(g.itens)).map(g=>g.grupo));
+      // Ausências automáticas são consultadas novamente no envio.
+      const itens = itensOriginais.filter(x=>!x.origemPelAuto&&!x.origemCursoAuto&&!x.origemAfastamentoAuto&&
+        (normalizarTexto(x.tipo||'')!=='AFASTAMENTO'||gruposAfastamentosValidos.has(String(x.grupo||'1').trim()||'1')));
       Object.keys(tipoWraps).forEach(function(tipo) {
         const relacionados = itens.filter(function(item) { return normalizarTexto(item.tipo || '') === tipo; });
         const maiorGrupo = relacionados.reduce(function(maior, item) { return Math.max(maior, Number(item.grupo || 1)); }, 1);
@@ -17345,6 +17351,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(box.dataset.urgencia==='1'&&String(box.querySelector('[name$="_urgencia"]')?.value||'').trim().length<5){
           erros.push('Folga/Dispensa '+numero+': informe o motivo da urgência.');
         }
+      });
+
+      document.querySelectorAll('#afastamentosWrap [data-tipo="AFASTAMENTO"]').forEach(function(box, idx) {
+        const pm = String(box.querySelector('select[name$="_pm"]')?.value || '').trim();
+        const tipo = String(box.querySelector('select[name$="_tipo"]')?.value || '').trim();
+        const obs = String(box.querySelector('textarea[name$="_obs"]')?.value || '').trim();
+        if (!pm && !tipo && !obs) return;
+        const numero = box.getAttribute('data-numero') || idx + 1;
+        if (!pm) erros.push('Afastamento ' + numero + ': selecione o policial ou limpe o lançamento.');
+        else if (!tipo) erros.push('Afastamento ' + numero + ': selecione o tipo de afastamento.');
       });
 
       return {
@@ -20432,7 +20448,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             ${renderizarBlocoRocamResenha(itens)}
             ${renderizarBlocoDisposicaoResenha(itens)}
             ${renderizarBlocoFolgasResenha(itens)}
-            ${renderizarBlocoAfastamentosResenha(itens)}
+            ${renderizarBlocoAfastamentosResenha(itens,resenha.payload || cabecalho.payload)}
             ${renderizarBlocoObservacoesResenha(cabecalho, complementos)}
             ${montarAnaliseResenhaEscala(cabecalho, podeAnalisar)}
           </div>
@@ -20809,19 +20825,39 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
 
-    function renderizarBlocoAfastamentosResenha(itens) {
+    function identificacaoAfastamentoResenhaFt(itens) {
+      const campos = ['POLICIAL','IDENTIFICACAO DO POLICIAL'];
+      return (itens||[]).filter(x=>campos.includes(normalizarTexto(x.campo||'')))
+        .map(x=>String(x.valor||x.valorTecnico||'').trim()).find(x=>x&&!/^[-–—]+$/.test(x)) || '';
+    }
+
+    function renderizarBlocoAfastamentosResenha(itens,payload) {
+      if(typeof payload==='string')try{payload=JSON.parse(payload);}catch(_){payload=null;}
+      const gruposSalvos = agruparItensResenhaPorTipo(Array.isArray(payload?.itens)?payload.itens:[], 'AFASTAMENTO');
+      const porGrupo = new Map(gruposSalvos.map(g=>[g.grupo,g.itens]));
       const grupos = agruparItensResenhaPorTipo(itens, 'AFASTAMENTO');
-      const html = grupos.map(function(g) {
+      const tipoDoGrupo = g=>valorItemResenha(g,['Tipo de afastamento','Tipo']);
+      let incompletos=0;
+      const cartoes = (grupos.length?grupos:gruposSalvos).map(function(g) {
         const lista = g.itens;
+        const tipo = tipoDoGrupo(lista);
+        let policial = identificacaoAfastamentoResenhaFt(lista);
+        const salvo = porGrupo.get(g.grupo);
+        if(!policial && tipo && salvo && normalizarTexto(tipo)===normalizarTexto(tipoDoGrupo(salvo))){
+          policial=identificacaoAfastamentoResenhaFt(salvo);
+        }
+        if(!policial){incompletos++;return '';}
         return `
           <div class="resenha-operacional-card">
             <h4>Afastamento ${escapar(g.grupo)}</h4>
-            ${linhaOperacionalResenha('Identificação do policial', formatarIdentificacaoResenha(valorItemResenha(lista, ['Policial'])))}
-            ${linhaOperacionalResenha('Tipo de afastamento', valorItemResenha(lista, ['Tipo de afastamento', 'Tipo']))}
+            ${linhaOperacionalResenha('Identificação do policial', formatarIdentificacaoResenha(policial))}
+            ${linhaOperacionalResenha('Tipo de afastamento', tipo)}
           </div>
         `;
       }).join('');
-      return blocoOperacionalResenha('AFASTAMENTOS', html);
+      const aviso = incompletos ? '<div class="resenha-view-empty">Registros antigos sem identificação: '+incompletos+
+        '. Confira com a administração antes de usar esta resenha como referência.</div>' : '';
+      return blocoOperacionalResenha('AFASTAMENTOS', cartoes+aviso);
     }
 
 
