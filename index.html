@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.5.0 — AGENDA SEMANAL NA HOME
+SISTEMA CIA FT — PORTAL GITHUB V1.5.1 — AGENDA SEMANAL NA HOME
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.5.0 — AGENDA SEMANAL NA PÁGINA INICIAL
+VERSÃO V1.5.1 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão atualizada para V1.5.0 por determinação expressa do responsável.
+- Versão atualizada para V1.5.1 por determinação expressa do responsável.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -53,7 +53,7 @@ Banco de dados: Google Sheets.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="cia-ft-build" content="FT-V150-20261209-ELABORACAO-ESCALA">
-  <title>Portal Força Tática • V1.5.0</title>
+  <title>Portal Força Tática • V1.5.1</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7620,7 +7620,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.5.0
+          Portal Força Tática • V1.5.1
         </div>
       </main>
 
@@ -8856,6 +8856,7 @@ async function dsDetalharFt(id){
       area.appendChild(chip);opt.disabled=true;select.value='';
     }
     async function avisosPublicarFt(e){
+      const ligadoavisosRpcFt=audVincular151(avisosRpcFt);
       e.preventDefault();const form=e.currentTarget;if(form.dataset.enviando)return;
       form.dataset.enviando='1';
       try{
@@ -8865,7 +8866,7 @@ async function dsDetalharFt(id){
         const dados={titulo:data.get('titulo').trim(),mensagem:data.get('mensagem').trim(),tramite:data.get('tramite'),publico:data.get('publico'),destinatarios:[...form.querySelectorAll('[data-id]')].map(x=>x.dataset.id)};
         const chave=JSON.stringify(dados);if(form.dataset.ultDados!==chave){form.dataset.ultDados=chave;form.dataset.avisoId=crypto.randomUUID();}
         dados.id=form.dataset.avisoId;
-        await avisosRpcFt('publicar',dados);
+        await ligadoavisosRpcFt('publicar',dados);
         if(!form.isConnected)return;
         const area=form.parentElement;area.replaceChildren();area.hidden=true;
         mostrarToastFt('Aviso publicado','A publicação foi registrada.','sucesso');await avisosCarregarFt(false);
@@ -9467,7 +9468,7 @@ function epMesclarResenhaFt(payload,auto){
 
     function abrirModulo(id) {
       const modulo = normalizarModuloCliente(id);
-      ftAuditoriaRegistrarEvento('PAGINA_ACESSADA',{modulo:modulo,pagina:modulo,resultado:'ABERTA'});
+      if(audGesto151)audGesto151.destino=modulo;
       if (modulo === 'AUDITORIA_SISTEMA') { abrirAuditoriaSistemaFt(); return; }
       if (modulo === 'ELABORACAO_ESCALA') { abrirElaboracaoEscalaFt(); return; }
       if (modulo === 'CURSOS_CIA_FT') { abrirCursosFt(); return; }
@@ -10051,6 +10052,7 @@ function epMesclarResenhaFt(payload,auto){
       for(let i=0;i<5;i++)ocFtAdicionarEquipe();for(let i=0;i<3;i++){ocFtAdicionarApoio();ocFtAdicionarPessoa('indiciados');}ocFtAdicionarPessoa('sindicados');
     }
     async function ocFtEnviar(event){
+      const ligadoocFtApi=audVincular151(ocFtApi);
       event.preventDefault();const btn=document.getElementById('ocFtEnviarBtn'),status=document.getElementById('ocFtEnvioStatus');
       if(btn.disabled)return;
       const val=id=>document.getElementById(id).value.trim();
@@ -10060,7 +10062,7 @@ function epMesclarResenhaFt(payload,auto){
       if(!f.apreensao){document.getElementById('ocFtBreveHistorico').focus();mostrarToastFt('Breve Histórico obrigatório','Cole o histórico da resenha da ocorrência.','erro');return;}
       if(!f.equipe.length){mostrarToastFt('Equipe obrigatória','Selecione ao menos um policial da equipe.','erro');return;}
       btn.disabled=true;status.textContent='Enviando. Aguarde a confirmação.';
-      try{const r=await ocFtApi('ocorrencias_enviar',{requestId:OC_FT_REQUEST_ID,campos:JSON.stringify(f)});status.textContent='Ocorrência enviada. Protocolo: '+r.id;mostrarToastFt('Ocorrência enviada','Aguardando validação do Enc Adm ou Cmt Cia.','sucesso');OC_FT_REQUEST_ID=null;btn.textContent='ENVIADA';document.getElementById('ocFtForm').insertAdjacentHTML('beforeend',' <button type="button" class="btn-page" onclick="ocFtRenderFormulario()">NOVA OCORRÊNCIA</button>');}
+      try{const r=await ligadoocFtApi('ocorrencias_enviar',{requestId:OC_FT_REQUEST_ID,campos:JSON.stringify(f)});status.textContent='Ocorrência enviada. Protocolo: '+r.id;mostrarToastFt('Ocorrência enviada','Aguardando validação do Enc Adm ou Cmt Cia.','sucesso');OC_FT_REQUEST_ID=null;btn.textContent='ENVIADA';document.getElementById('ocFtForm').insertAdjacentHTML('beforeend',' <button type="button" class="btn-page" onclick="ocFtRenderFormulario()">NOVA OCORRÊNCIA</button>');}
       catch(e){status.textContent=e.message+' Se houve falha de conexão, tente novamente neste mesmo formulário para conservar o protocolo.';mostrarToastFt('Envio não confirmado',e.message,'erro');btn.disabled=false;}
     }
     let OC_FT_RANKING_PEDIDO=0,OC_FT_FF_PEDIDO=0,OC_FT_FF_RE='',OC_FT_DECIDINDO=false;
@@ -10614,7 +10616,10 @@ function epMesclarResenhaFt(payload,auto){
       return await autenticarSupabaseFerias();
     }
 
-    async function rpcPlanoFerias(nome, parametros) {
+    function rpcPlanoFerias(nome,parametros){
+      return audAcompanhar151(audOperacao151(nome,parametros,true),rpcPlanoFeriasBase151(nome,parametros),true);
+    }
+    async function rpcPlanoFeriasBase151(nome, parametros) {
       const cfg = configPlanoFerias();
       const url = String(cfg.url || APPFT_FERIAS_SUPABASE_URL).replace(/\/$/, '');
       const anonKey = cfg.anonKey || window.APPFT_SUPABASE_ANON_KEY || APPFT_FERIAS_SUPABASE_ANON_KEY;
@@ -11469,6 +11474,7 @@ function epMesclarResenhaFt(payload,auto){
     }
 
     async function enviarPlanoAnualFerias(event) {
+      const ligadorpcPlanoFerias=audVincular151(rpcPlanoFerias);
       if(event)event.preventDefault();
       if(!validarCamposPlanoFerias()){mostrarToastFt('Datas pendentes','Revise e complete as datas indicadas antes de salvar.','atencao');return;}
       const dados=window.APPFT_FERIAS_DADOS||{};
@@ -11482,7 +11488,7 @@ function epMesclarResenhaFt(payload,auto){
       const botao=document.querySelector('#feriasForm button[type="submit"]');
       if(botao){botao.disabled=true;botao.textContent='SALVANDO...';}
       try{
-        const resposta=await rpcPlanoFerias('appft_ferias_salvar',{
+        const resposta=await ligadorpcPlanoFerias('appft_ferias_salvar',{
           p_ano_fruicao:Number(ciclo.ano_fruição),
           p_modalidade:modo,
           p_periodos:periodos,
@@ -13694,19 +13700,19 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if(!APP.usuario||!ftAuditoriaEhGestorCliente()){abrirAcessoNegado('Auditoria do Sistema');return;}
       window.scrollTo(0,0);
       const hoje=ftAuditoriaHojeIso(),inicio=new Date(Date.now()-6*86400000),inicioIso=inicio.getFullYear()+'-'+String(inicio.getMonth()+1).padStart(2,'0')+'-'+String(inicio.getDate()).padStart(2,'0');
-      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>Auditoria do Sistema</h1><p>Acessos, páginas abertas, ações e falhas registradas. A localização é aproximada pela conexão IP.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div><section class="panel-card" style="padding:18px"><div class="ft-auditoria-filtros" style="display:grid;grid-template-columns:repeat(4,minmax(145px,1fr)) auto auto;gap:12px;align-items:end"><label>Data inicial<input id="audInicio" type="date" value="${inicioIso}" class="input-page"></label><label>Data final<input id="audFim" type="date" value="${hoje}" class="input-page"></label><label>RE (opcional)<input id="audRe" type="text" inputmode="numeric" maxlength="12" class="input-page" placeholder="Todos"></label><label>Evento<select id="audEvento" class="input-page"><option value="">Todos</option><option>LOGIN_SUCESSO</option><option>PAGINA_ACESSADA</option><option>ACAO_API</option><option>ERRO_API</option><option>ERRO_CONEXAO</option><option>ERRO_CLIENTE</option></select></label><button class="btn-page" style="height:48px;white-space:nowrap" onclick="ftAuditoriaPesquisar()">PESQUISAR</button><button class="btn-page" style="height:48px;white-space:nowrap" onclick="ftAuditoriaTestarRegistro()">TESTAR REGISTRO</button></div><style>@media(max-width:1050px){.ft-auditoria-filtros{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ft-auditoria-filtros button{width:100%}}@media(max-width:520px){.ft-auditoria-filtros{grid-template-columns:1fr!important}}</style><div id="audDiag" class="state-card" role="status" aria-live="polite" style="margin-top:14px">Diagnóstico de envio: ainda não executado.</div><div id="audResultado" class="state-card" style="margin-top:14px">Escolha os filtros e pesquise. O sistema consulta os dados somente quando solicitado.</div></section></div>`;
+      document.getElementById('appConteudo').innerHTML=`<div class="page-wrap"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT</div><h1>Auditoria do Sistema</h1><p>Consulte as páginas abertas e as ações do policial por data, RE e resultado.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div><section class="panel-card" style="padding:18px"><div class="ft-auditoria-filtros" style="display:grid;grid-template-columns:repeat(4,minmax(145px,1fr)) auto auto;gap:12px;align-items:end"><label>Data inicial<input id="audInicio" type="date" value="${inicioIso}" class="input-page"></label><label>Data final<input id="audFim" type="date" value="${hoje}" class="input-page"></label><label>RE (opcional)<input id="audRe" type="text" inputmode="numeric" maxlength="12" class="input-page" placeholder="Todos"></label><label>Evento<select id="audEvento" class="input-page"><option value="">Atividade do policial</option><option value="LOGIN_SUCESSO">Login</option><option value="PAGINA_ACESSADA">Páginas</option><option value="ACAO_API">Ações</option><optgroup label="Consultas separadas"><option value="ANTIGO">Navegação anterior</option><option value="HISTORICO">Histórico administrativo</option><option value="TECNICO">Diagnóstico técnico</option></optgroup></select></label><label>Página<input id="audPagina" class="input-page" placeholder="Todas" maxlength="100"></label><label>Resultado<select id="audRes" class="input-page"><option value="">Todos</option><option value="SUCESSO">Sucesso</option><option value="FALHA">Falha</option></select></label><button class="btn-page" style="height:48px;white-space:nowrap" onclick="ftAuditoriaPesquisar()">PESQUISAR</button><button class="btn-page" style="height:48px;white-space:nowrap" onclick="ftAuditoriaTestarRegistro()">TESTAR REGISTRO</button></div><style>@media(max-width:1050px){.ft-auditoria-filtros{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ft-auditoria-filtros button{width:100%}}@media(max-width:520px){.ft-auditoria-filtros{grid-template-columns:1fr!important}}</style><div id="audDiag" class="state-card" role="status" aria-live="polite" style="margin-top:14px">Diagnóstico de envio: ainda não executado.</div><div id="audResultado" class="state-card" style="margin-top:14px">Escolha os filtros e pesquise. O sistema consulta os dados somente quando solicitado.</div></section></div>`;
     }
     async function ftAuditoriaPesquisar() {
       const box=document.getElementById('audResultado'); if(!box)return;
       box.textContent='Consultando registros…';
       try {
-        const resp=await chamarApi('auditoria_sistema_consultar',{inicio:document.getElementById('audInicio').value,fim:document.getElementById('audFim').value,re:document.getElementById('audRe').value,evento:document.getElementById('audEvento').value},{semCache:true});
+        const resp=await chamarApi('auditoria_sistema_consultar',{inicio:document.getElementById('audInicio').value,fim:document.getElementById('audFim').value,re:document.getElementById('audRe').value,evento:document.getElementById('audEvento').value,pagina:document.getElementById('audPagina').value,resultado:document.getElementById('audRes').value},{semCache:true});
         if(!resp||!resp.ok)throw new Error(resp?.erro||'Falha na consulta.');
         const eventos=resp.dados?.eventos||[];
-        const cab=['Data e hora','RE','Policial','Perfil','Evento','Módulo / página','Ação','Resultado','IP','Localização','Fonte'];
-        const linhas=eventos.map(x=>[new Date(x.dataHora).toLocaleString('pt-BR'),x.re,x.nome,x.perfil,x.evento,[x.modulo,x.pagina].filter(Boolean).join(' / '),x.acao,x.resultado,x.ip,x.localizacao,x.origem]);
+        const cab=['Data e hora','RE','Policial','Perfil','Evento','Página','Ação','Resultado','Detalhe','IP','Localização','Fonte'];
+        const linhas=eventos.map(x=>[new Date(x.dataHora).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),x.re,x.nome,x.perfil,x.origem==='Portal'?({LOGIN_SUCESSO:'Login',PAGINA_ACESSADA:'Página',ACAO_API:'Ação'}[x.evento]||x.evento):x.evento,x.pagina||x.modulo,x.acao||'—',x.resultado==='ABERTA'?'Não confirmado':x.resultado==='OK'?'SUCESSO':x.resultado,x.detalhe||'—',x.ip,x.localizacao,x.origem]);
         const esc=v=>escapar(String(v??'—'));
-        const tabela=`<div style="overflow:auto;margin-top:12px"><table class="data-table" style="min-width:1200px;width:100%"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${linhas.length?linhas.map(l=>`<tr>${l.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="11">Nenhum registro encontrado no período.</td></tr>`}</tbody></table></div>`;
+        const tabela=`<div style="overflow:auto;margin-top:12px"><table class="data-table" style="min-width:1200px;width:100%"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${linhas.length?linhas.map(l=>`<tr>${l.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="12">Nenhum registro encontrado no período.</td></tr>`}</tbody></table></div>`;
         box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><strong>${eventos.length} registro(s) carregado(s)</strong><button class="btn-page" onclick="ftAuditoriaImprimir()">IMPRIMIR / SALVAR PDF</button></div>${tabela}<p class="muted" style="margin-top:12px">${esc(resp.dados?.retencao||'')}</p>`;
         window.__FT_AUDITORIA_IMPRESSAO={cab,linhas,gerado:new Date().toLocaleString('pt-BR')};
       } catch(e) {box.textContent=e.message||'Não foi possível consultar a auditoria.';}
@@ -14859,6 +14865,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     async function salvarTransferenciaFolgas() {
+      const ligadochamarApi=audVincular151(chamarApi);
       const status = document.getElementById('transferenciaFolgasStatus');
       const informar = function(texto, erro) {
         if (status) { status.textContent = texto; status.style.color = erro ? '#9f1239' : '#166534'; }
@@ -14882,7 +14889,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if (!confirmado) { informar('Transferência cancelada.', false); return; }
         if (botao) { botao.disabled = true; botao.textContent = 'REGISTRANDO...'; }
         informar('Enviando o saldo para o servidor. Aguarde a confirmação.', false);
-        const resp = await chamarApi('transferir_saldo_folgas', {
+        const resp = await ligadochamarApi('transferir_saldo_folgas', {
           login: APP.credenciais.login, senha: APP.credenciais.senha,
           re: re, folgas: folgas, diasTrabalhados: dias, inicioCicloISO: inicio
         });
@@ -15726,6 +15733,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function abrirAcessoNegado(modulo) {
+      audPagina151(audGesto151,audGesto151?.destino||modulo,'Acesso negado pelo perfil.');
       document.getElementById('appConteudo').innerHTML = `
         <div class="page-wrap">
           <div class="page-header">
@@ -17227,6 +17235,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function enviarResenhaEscalaVisual() {
+      const envioAud151=audVincular151(chamarApi),gestoEnvio=audGesto151;
       const form = document.getElementById('formResenhaEscala');
 
       if (
@@ -17278,7 +17287,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         cursosMesclarResenhaFt(payload,cursosConfirmados);
         afastamentosMesclarResenhaFt(payload,integracao.afastamentos||[]);
         await validarCoberturaResenhaFinalFt(payload,fontes);
-        return chamarApi(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
+        return envioAud151(edicaoAtual ? 'editar_resenha_escala' : 'enviar_resenha_escala', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
           id: edicaoAtual && edicaoAtual.cabecalho && edicaoAtual.cabecalho.id || '',
@@ -17295,6 +17304,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           void carregarCalendarioResenhaFt_();
         })
         .catch(async function(err) {
+          if(!gestoEnvio?.operacao)audPublicar151(gestoEnvio,'ACAO_API',gestoEnvio?.antes,'ENVIAR RESENHA','FALHA',audMotivo151(err?.message));
           if(err?.code==='RESENHA_FOLGA_PENDENTE'&&epAbrirPendenciasResenhaFt(err.pendencias,err.pel,err.data))return;
           if(/solicita.{0,30}folga.{0,40}(pendente|aguardando decis[aã]o)|folga.{0,40}aguardando decis[aã]o/i.test(err?.message||'')){
             try{const pendencias=await epBuscarPendenciasResenhaFt(payload);if(epAbrirPendenciasResenhaFt(pendencias,payload.pelotao,payload.dataEscala))return;}catch(_){}
@@ -17602,6 +17612,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function mostrarToastFt(titulo, texto, tipo) {
+      const g=audGesto151;
+      if(g&&!g.operacao&&!g.paginaFeita&&/erro|inválid|não enviada|não permitido|não autoriz|obrigatóri|não foi possível|falha/i.test(String(tipo)+' '+titulo)){
+        g.operacao=true;
+        audPublicar151(g,'ACAO_API',g.antes,audMotivo151(titulo).slice(0,90),'FALHA',audMotivo151(texto));
+      }
       return criarToastFt({
         titulo: titulo,
         texto: texto,
@@ -18129,6 +18144,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function enviarEscalaAdm() {
+      const ligadochamarApi=audVincular151(chamarApi);
       if (!usuarioTemPermissaoCliente('ESCALAS_ADM', 'inserir')) {
         mostrarToastFt('Escala não enviada', 'Seu perfil não possui permissão para enviar Escalas ADM.');
         return;
@@ -18149,7 +18165,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
       limparValidacaoAdm();
 
-      chamarApi('enviar_escala_adm', Object.assign({
+      ligadochamarApi('enviar_escala_adm', Object.assign({
           login: APP.credenciais.login,
           senha: APP.credenciais.senha
         }, dados.payload))
@@ -19587,6 +19603,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
     function salvarEdicaoConsultaEfetivo(reLogin) {
+      const ligadochamarApi=audVincular151(chamarApi);
+      const ligadorpcPlanoFerias=audVincular151(rpcPlanoFerias);
       if (!usuarioPodeEditarConsultaEfetivo()) {
         mostrarToastFt('Edição bloqueada', 'Seu perfil não possui permissão de edição na Consulta do Efetivo.');
         return;
@@ -19627,7 +19645,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         btn.textContent = 'SALVANDO...';
       }
 
-      chamarApi('atualizar_dados_efetivo', {
+      ligadochamarApi('atualizar_dados_efetivo', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
           reAlvo: reLogin,
@@ -19643,7 +19661,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const statusAtual=String((atualizado&&atualizado.status)||campos.status||'');
           if(statusAnterior&&normalizarTexto(statusAnterior)!==normalizarTexto(statusAtual)){
             try{
-              const respostaQuadro=await rpcPlanoFerias('ft_quadro_status_imediato_v1',{
+              const respostaQuadro=await ligadorpcPlanoFerias('ft_quadro_status_imediato_v1',{
                 p_re:normalizarLoginConsultaCliente((atualizado&&atualizado.re)||reLogin),p_status:statusAtual
               });
               if(!respostaQuadro||respostaQuadro.ok!==true)throw new Error('O Quadro não confirmou a atualização.');
@@ -20109,6 +20127,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
     function salvarNovoPolicial() {
+      const ligadochamarApi=audVincular151(chamarApi);
       if (!usuarioPodeInserirConsultaEfetivo()) {
         mostrarToastFt('Inclusão bloqueada', 'Seu perfil não possui permissão para adicionar policial.');
         return;
@@ -20152,7 +20171,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         btn.textContent = 'SALVANDO...';
       }
 
-      chamarApi('adicionar_policial', {
+      ligadochamarApi('adicionar_policial', {
           login: APP.credenciais.login,
           senha: APP.credenciais.senha,
           campos: JSON.stringify(campos)
@@ -21287,8 +21306,92 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       try {
         const ticket=await ftAuditoriaObterTicket();
         await ftAuditoriaEnviar(ticket,{evento:'PAGINA_ACESSADA',modulo:'AUDITORIA',pagina:'TESTE DE CONEXÃO',acao:'TESTAR REGISTRO',resultado:'OK',detalhe:'Teste manual solicitado pelo Gestor.'});
-        box.textContent='Concluído: API FT emitiu o ticket, a Edge Function aceitou a requisição e o evento foi gravado. Pesquise o evento PAGINA_ACESSADA para confirmar IP/localização.';
+        box.textContent='Concluído: API FT emitiu o ticket, a Edge Function aceitou a requisição e o evento foi gravado. Consulte Diagnóstico técnico para confirmar IP/localização.';
       } catch(e) { box.textContent='Falha identificada: '+(e?.message||String(e)); }
+    }
+    // Auditoria 1.5.1: a intenção pertence à interação, não à sessão inteira.
+    let audGesto151=null,audObservador151=null;
+    function audTitulo151(){
+      const raiz=document.getElementById('appConteudo');
+      const el=raiz?.querySelector('.page-header h1,.home-menu-title h2,h1,.page-title,.section-title h2');
+      return String(el?.textContent||'').trim().replace(/\s+/g,' ').slice(0,100);
+    }
+    function audMotivo151(v){
+      const s=String(v||'').replace(/\s+/g,' ').trim();
+      if(!s)return 'A operação não foi confirmada.';
+      if(/senha|password|token|sessao=|authorization|bearer|cookie|apikey|secret|https?:|@|\d{6}|[{}<>]|eyJ|chave privada/i.test(s))return 'Falha registrada. Conteúdo reservado omitido.';
+      return s.slice(0,210);
+    }
+    function audPublicar151(g,evento,pagina,acao,resultado,detalhe){
+      if(!g||!g.u||g.u!==APP.usuario||g.s!==APP.sessaoGeracao)return;
+      ftAuditoriaRegistrarEvento(evento,{modulo:'PORTAL',pagina:pagina||'Portal',acao,resultado,detalhe:'[U151] '+detalhe});
+    }
+    function audPagina151(g,alvo,falha){
+      if(!g||g.paginaFeita)return;
+      g.paginaFeita=true;
+      audPublicar151(g,'PAGINA_ACESSADA',alvo,'Abrir página',falha?'FALHA':'SUCESSO',falha||'Página exibida.');
+    }
+    function audInicio151(e){
+      if(!e.isTrusted||!APP.usuario)return;
+      const el=e.target.closest?.('button,a,[onclick],[role=button],input,select,form,summary');
+      if(!el)return;
+      const g={u:APP.usuario,s:APP.sessaoGeracao,antes:audTitulo151(),origem:el.getAttribute('onclick')||'',rotulo:String(el.textContent||'').trim().slice(0,60)};
+      audGesto151=g;
+      const raiz=document.getElementById('appConteudo');
+      if(raiz&&typeof MutationObserver!=='undefined'){
+        const obs=new MutationObserver(()=>{
+          if(g.substituido||g.paginaFeita||APP.usuario!==g.u){obs.disconnect();return;}
+          const nome=audTitulo151();
+          if(nome&&nome!==g.antes){
+            audPagina151(g,g.destino&&/acesso não autorizado/i.test(nome)?g.destino:nome,/acesso não autorizado|acesso negado/i.test(nome)?'Acesso negado.':'');
+            obs.disconnect();
+          }
+        });
+        if(typeof audObservador151!=='undefined')audObservador151?.disconnect();
+        audObservador151=obs;
+        obs.observe(raiz,{childList:true,subtree:true});
+        setTimeout(()=>obs.disconnect(),g.destino||/abrir|menu|home|voltar/i.test(g.origem)?8000:600);
+      }
+      setTimeout(()=>{
+        if(audGesto151===g)audGesto151=null;
+        const depois=audTitulo151();
+        if(depois&&depois!==g.antes&&!g.substituido)audPagina151(g,depois,/acesso não autorizado|acesso negado/i.test(depois)?'Acesso negado.':'');
+      },0);
+    }
+    for(const ev of ['click','submit','change'])document.addEventListener(ev,e=>{
+      if(e.isTrusted&&audGesto151)audGesto151.substituido=true;
+      audInicio151(e);
+    },true);
+    function audOperacao151(nome,p,rpc){
+      const g=audGesto151;
+      if(!g||!g.u||g.u!==APP.usuario||p?.p_preflight===true)return null;
+      const n=String(nome||'').toLowerCase(),a=String(rpc&&p?.p_acao||n).toLowerCase();
+      if(!/^[a-z0-9_]+$/.test(a)||!/^\w+$/.test(n))return null;
+      if(/^(login|ping|auditoria_emitir_ticket|ocorrencias_paf_status|sincronizar_|dados|listar|verificar|consultar_fotos|registrar_presenca_automatica)/.test(a))return null;
+      const voluntaria=/(^|_)(salvar|registrar|incluir|inserir|adicionar|atualizar|alterar|cancelar|excluir|remover|enviar|aprovar|recusar|negar|autorizar|liberar|anular|assinar|abrir|arquivar|fechar|encerrar|reabrir|baixar|gerar|imprimir|exportar|publicar|editar|inativar|solicitar|transferir|corrigir|justificar|iniciar|vistoriar|inscrever|antecipar|decidir|conceder|devolver|gozo|pedir|responder|importar|retificar|reverter|validar|confirmar|configurar|analisar|marcar|ciencia|deferir|indeferir|cadastrar|criar|desfazer|ajustar|gravar|assumir|aprovar|resetar|sobrestar|reativar|prorrogar|converter|finalizar)(_|$)/.test(a);
+      const consulta=/^(consultar_material_p4|auditoria_sistema_consultar|ocorrencias_detalhe|historico_viatura|historico_escalas_adm|dia)$/.test(a);
+      if(!voluntaria&&!consulta&&!['ft_quadro_status_imediato_v1','auditar_frequencia','auditar_controle_folgas'].includes(a))return null;
+      g.operacao=true;
+      const acao=(rpc&&a!==n?n+' · ':'')+a;
+      return {g,acao:acao.replace(/_/g,' ').toUpperCase().slice(0,100),pagina:g.antes};
+    }
+    function audResultado151(op,r,err,rpc){
+      if(!op)return;
+      const falhou=!!err||r===false||(!rpc&&!r?.ok)||r?.ok===false||r?.success===false||r?.sucesso===false||!!r?.erro||!!r?.error;
+      const motivo=err?.message||r?.erro||r?.message||r?.mensagem||r?.error?.message;
+      audPublicar151(op.g,'ACAO_API',op.pagina,op.acao,falhou?'FALHA':'SUCESSO',falhou?audMotivo151(motivo):'Operação concluída.');
+    }
+    function audAcompanhar151(op,p,rpc){
+      if(op)Promise.resolve(p).then(r=>audResultado151(op,r,null,rpc),err=>audResultado151(op,null,err,rpc)).catch(()=>{});
+      return p;
+    }
+
+    function audVincular151(fn){
+      const g=audGesto151;
+      return function(...args){
+        const anterior=audGesto151;
+        try{audGesto151=g||anterior;return fn.apply(this,args);}finally{audGesto151=anterior;}
+      };
     }
     function ftAuditoriaRegistrarEvento(evento,dados) {
       if(!APP.usuario)return;
@@ -21297,7 +21400,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     window.addEventListener('error',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.message||'Erro JavaScript').slice(0,220)});});
     window.addEventListener('unhandledrejection',function(e){ftAuditoriaRegistrarEvento('ERRO_CLIENTE',{modulo:'CLIENTE',pagina:location.pathname,resultado:'ERRO',detalhe:String(e.reason?.message||e.reason||'Falha assíncrona').slice(0,220)});});
 
-    function chamarApi(action, params, opcoes) {
+    function chamarApi(action,params,opcoes){
+      const op=opcoes?.semRenovar?null:audOperacao151(action,params,false);
+      return audAcompanhar151(op,chamarApiBase151(action,params,opcoes),false);
+    }
+    function chamarApiBase151(action, params, opcoes) {
       params = params || {};
       opcoes = opcoes || {};
       const paramsOriginais = Object.assign({}, params);
@@ -21363,8 +21470,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             return chamarApi(action, paramsOriginais, { semRenovar: true, semCache: opcoes.semCache });
           });
         }
-        if (APP.usuario && !['LOGIN','PING','AUDITORIAEMITIRTICKET','AUDITORIASISTEMACONSULTAR'].includes(acaoNormalizada) && (!somenteLeitura || (resp && !resp.ok))) {
-          ftAuditoriaRegistrarEvento(resp && resp.ok ? 'ACAO_API' : 'ERRO_API',{modulo:'API',pagina:document.title||'',acao:String(action||'').slice(0,100),resultado:resp&&resp.ok?'OK':'FALHA',detalhe:resp&&!resp.ok?String(resp.erro||'').slice(0,200):''});
+        if(APP.usuario&&resp&&!resp.ok&&!['LOGIN','PING','AUDITORIAEMITIRTICKET','AUDITORIASISTEMACONSULTAR'].includes(acaoNormalizada)){
+          ftAuditoriaRegistrarEvento('ERRO_API',{modulo:'API',pagina:document.title,acao:String(action).slice(0,100),resultado:'FALHA',detalhe:audMotivo151(resp.erro)});
         }
         if (podeCache && resp && resp.ok) APP.apiCache[chave] = { resp: resp, expiraEm: Date.now() + 90000 };
         if (!somenteLeitura && resp && resp.ok) APP.apiCache = {};
@@ -22449,6 +22556,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       catch (erro) { mostrarToastFt('ICC não carregada', erro.message, 'erro'); }
     }
     async function iccAssinarSupabase(botao) {
+      const ligadorpcPlanoFerias=audVincular151(rpcPlanoFerias);
       const atual = APP.iccSupabase;
       if (!atual || !atual.pode_assinar) return;
       const confirmado = await confirmarToastFt('ASSINAR ICC',
@@ -22457,7 +22565,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if (!confirmado) return;
       botao.disabled = true;
       try {
-        const resultado = await rpcPlanoFerias('assinar_icc_portal', {
+        const resultado = await ligadorpcPlanoFerias('assinar_icc_portal', {
           p_documento_id: atual.documento.id
         });
         if (!resultado || !resultado.ok) throw new Error(resultado && resultado.message || 'Assinatura não confirmada.');
@@ -22556,6 +22664,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       if (botao) botao.disabled = true;
     };
     async function iccPublicarSupabase(evento) {
+      const ligadorpcPlanoFerias=audVincular151(rpcPlanoFerias);
       evento.preventDefault();
       const form = evento.currentTarget;
       const botao = form.querySelector('button[type=submit]');
@@ -22604,7 +22713,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           p_idempotency_key: pendente.chave
         };
         aviso.textContent = 'Validando efetivo e documento...';
-        const conferido = await rpcPlanoFerias('publicar_icc', { ...parametros, p_preflight: true });
+        const conferido = await ligadorpcPlanoFerias('publicar_icc', { ...parametros, p_preflight: true });
         if (!conferido || !conferido.ok) throw new Error('Pré validação não confirmada.');
         const confirmado = await confirmarToastFt('PUBLICAR ICC ' + numero + '/' + ano,
           'O PDF está no Supabase. Serão criadas ' + conferido.ciencias_previstas +
@@ -22612,7 +22721,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           { confirmar: 'PUBLICAR AGORA', cancelar: 'CANCELAR' });
         if (!confirmado) { aviso.textContent = 'PDF enviado. Publicação aguardando confirmação.'; return; }
         aviso.textContent = 'Publicando ICC...';
-        const resultado = await rpcPlanoFerias('publicar_icc', { ...parametros, p_preflight: false });
+        const resultado = await ligadorpcPlanoFerias('publicar_icc', { ...parametros, p_preflight: false });
         if (!resultado || !resultado.ok) throw new Error('Publicação não confirmada pelo servidor.');
         sessionStorage.removeItem(chaveSessao);
         mostrarToastFt('ICC publicada', 'ICC ' + numero + '/' + ano + ' disponível no Supabase.', 'sucesso');
