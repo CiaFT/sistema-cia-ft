@@ -14069,6 +14069,75 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const s=String(v||'').trim(),br=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
         return br?br[3]+'-'+br[2]+'-'+br[1]:s==='—'||s==='-'?'':s;
       }
+      let vigentes10=new Map(),erro10='';
+      const feriasTipo10=t=>/^(FERIAS|FER)( |$)/.test(norm5(t));
+      async function consultar10(d){
+        const dia=d.data,ano=Number(dia.slice(0,4)),fonte=ano<2027?'Consulta Efetivo':'PAF';
+        if(!Array.isArray(d.ferias10))throw Error('Atualize a API para a R10 antes de carregar a escala.');
+        if(ano<2027)return {fonte,lista:d.ferias10};
+        try{
+          const anos=[ano];
+          if(ano>2027&&dia.slice(5,7)==='01')anos.push(ano-1);
+          const ciclos=await Promise.all(anos.map(a=>rpcPlanoFerias('ft_paf_fruicao_listar_v2',{p_ano_fruicao:a})));
+          const lista=[],ativos=d.efetivo.filter(p=>!/^INATIV/.test(norm5(p.status)));
+          for(const ciclo of ciclos){
+            if(!Array.isArray(ciclo?.solicitacoes_visiveis))throw Error('Relação de férias indisponível.');
+            const fechado=pafEstadoCicloFt_(ciclo.ciclo).encerrado;
+            for(const s of ciclo.solicitacoes_visiveis){
+              const st=norm5(s?.status);
+              if(!s||/CANCELAD|ANULAD|RECUSAD|INDEFERID|PENDENTE|AJUSTE|RASCUNHO|REPROVAD/.test(st)||(!fechado&&!/VALIDAD|APROVAD|ENCERRAD/.test(st)))continue;
+              for(const p of asArray(s.periodos)){
+                const status=norm5(p?.status);
+                if(!p||status&&!/^(VALIDO|VALIDAD[AO]|APROVAD[AO])$/.test(status))continue;
+                const ini=String(p.inicio_real||p.inicio_vigente||p.inicio||'').slice(0,10);
+                const dias=Number(p.dias||p.dias_corridos);
+                const fim=String(p.sobrestamento||p.ultimo_dia_gozado||p.fim_vigente||
+                  (ini&&dias>0?new Date(Date.parse(ini+'T00:00:00Z')+(dias-1)*86400000).toISOString():p.fim)||'').slice(0,10);
+                if(!ini||!fim)throw Error('Há um período sem datas completas.');
+                if(dia<ini||dia>fim)continue;
+                const re=epPessoaPafReFt(s,ativos);
+                if(!re)throw Error('Confira o RE de '+(s.nome||s.nome_completo||'um policial em férias')+'.');
+                if(ativos.some(a=>id6(a)===re))lista.push({re,ini,fim});
+              }
+            }
+          }
+          return {fonte,lista};
+        }catch(e){return {fonte,erro:'PAF: '+e.message+' Recarregue os dados antes de imprimir.'};}
+      }
+      function integrar10(d,consulta){
+        const f=formData;
+        erro10=consulta.erro||'';vigentes10=new Map();
+        f.fontes=[...new Set([...f.fontes,'Férias: '+consulta.fonte])];
+        if(erro10){f.alertas.push(erro10);return;}
+        for(const x of consulta.lista){
+          const p=porRE(x.re);
+          if(!p||/^INATIV/.test(norm5(p.status))||d.data<x.ini||d.data>x.fim)continue;
+          const id=id6(p),old=vigentes10.get(id);
+          if(old&&(old.ini!==x.ini||old.fim!==x.fim))erro10='Períodos de férias sobrepostos: '+fullName(p)+'. Confira em '+consulta.fonte+'.';
+          vigentes10.set(id,{tipo:'Férias',nome:fullName(p),ini:x.ini,fim:x.fim,feriasAuto10:id});
+        }
+        for(const b of asArray(d.impedidosDia)){
+          if(feriasTipo10(b.motivo)&&porRE(b.re)&&!vigentes10.has(id6(b)))erro10='Confira as férias do RE '+b.re+' em '+consulta.fonte+': período não localizado. Recarregue a escala.';
+        }
+        if(erro10){f.alertas.push(erro10);return;}
+        const outros=f.licR4.filter(r=>{
+          if(r.feriasAuto10)return false;
+          if(!feriasTipo10(r.tipo))return true;
+          const id=id6(achar6(r.nome)),atual=vigentes10.get(id);
+          if(!atual)return true;
+          if(r.obs)atual.obs=r.obs;
+          return false;
+        });
+        for(const p of police){
+          const id=id6(p),r=vigentes10.get(id);
+          if(r&&!outros.some(x=>x.feriasAuto10===id))outros.push(r);
+        }
+        f.licR4=outros;
+        sincronizarLic();
+        f.servicoAdm.celulas.forEach((re,i)=>{
+          if(vigentes10.has(chaveRE(re))&&!f.servicoAdm.manualCells.includes(i))f.servicoAdm.celulas[i]='';
+        });
+      }
       function lerLic(texto){
         return String(texto||'').split(/\r?\n/).filter(s=>s.trim()).map(s=>{
           const [tipo,nome='',ini='',fim='',...obs]=s.split('|').map(x=>x.trim());
@@ -14079,7 +14148,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         formData.afastamentos=formData.licR4.map(r=>[r.tipo,r.nome,labelDate(r.ini),labelDate(r.fim),...(r.obs?[r.obs]:[])].join(' | ')).join('\n');
       }
       function avisoLic(){
+        if(erro10)return erro10;
         const n=formData.licR4.length;
+        for(const [id,r] of vigentes10){
+          const itens=formData.licR4.filter(x=>id6(achar6(x.nome))===id&&feriasTipo10(x.tipo));
+          if(itens.length!==1||itens[0].ini!==r.ini||itens[0].fim!==r.fim)return 'Confira as férias de '+r.nome+' ou recarregue a escala.';
+        }
         if(n>17)return 'Há '+n+' registros para 17 linhas. Ajuste a lista antes de gerar o PDF. O rascunho pode ser salvo.';
         for(const [i,r] of formData.licR4.entries()){
           const linha='Linha '+(i+1)+': ';
@@ -14118,8 +14192,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         function desenhar(){
           body.innerHTML=rows.map((r,i)=>`<tr data-i="${i}">${['tipo','nome','ini','fim'].map((k,j)=>{
             const data=j>1,invalid=data&&r[k]&&!/^\d{4}-\d\d-\d\d$/.test(r[k]);
-            return `<td><input data-lic="${k}" aria-label="${['Tipo','Policial','Início','Término'][j]} ${i+1}" type="${data?'date':'text'}" ${j===1?'list="efetivoLic" placeholder="Pesquisar ou digitar"':''} value="${esc(r[k])}">${invalid?'<small>Original: '+esc(r[k])+'</small>':''}${j===0&&r.obs?'<small>'+esc(r.obs)+'</small>':''}</td>`;
-          }).join('')}<td><button type="button" data-del aria-label="Remover linha ${i+1}" title="Remover desta escala">×</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma licença ou afastamento nesta escala.</td></tr>';
+            return `<td><input data-lic="${k}" ${r.feriasAuto10?'readonly':''} aria-label="${['Tipo','Policial','Início','Término'][j]} ${i+1}" type="${data?'date':'text'}" ${j===1?'list="efetivoLic" placeholder="Pesquisar ou digitar"':''} value="${esc(r[k])}">${invalid?'<small>Original: '+esc(r[k])+'</small>':''}${j===0&&r.obs?'<small>'+esc(r.obs)+'</small>':''}</td>`;
+          }).join('')}<td><button type="button" data-del ${r.feriasAuto10?'disabled style="visibility:hidden"':''} aria-label="Remover linha ${i+1}" title="Remover desta escala">×</button></td></tr>`).join('')||'<tr><td colspan="5">Nenhuma licença ou afastamento nesta escala.</td></tr>';
           atualizar();
         }
         body.oninput=body.onchange=e=>{
@@ -14596,14 +14670,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         montarFrota(vi);
         iniciar5(saved);
         if(!Array.isArray(formData.licR4))formData.licR4=lerLic(formData.afastamentos);
+        integrar10(data,extra.periodos10);
         iniciar6(data,dkey,saved);
         iniciarDemais(data,extra,dkey,absenceItems,folgaItems);iniciar8(data);
+        for(const id of vigentes10.keys())impedimentos.set(id,'Férias');
         renderEditor();
       }
       async function load(){msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
         const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
-        const [q9,afast,cursos,ops,ordens]=await Promise.all([rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
-        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));msg.textContent=`Dados carregados para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
+        const [periodos10,q9,afast,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
+        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));msg.textContent=`Dados carregados para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
       }catch(e){msg.textContent=e.message||String(e);}finally{dataEl.disabled=false;btnLoad.disabled=false;}}
       let cia9=null;
       const postos9=[['cap','Cap PM'],['ten','Ten PM'],['sub_sgt','Subten / Sgt PM'],['cb_sd','Cb / Sd PM']];
