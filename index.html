@@ -8910,7 +8910,7 @@ async function fcGestaoFt(box){
   const e=dsEscFt;
   box.innerHTML=`<section class="modal-card"><h3>Conceder folga compensatória</h3>
   <p>Informe a quantidade a creditar e o motivo. Ex.: “Eleição — serviço extraordinário nos dois turnos”.</p>
-  <form class="oc-ft-grid" id="fcFormFt"><label>Policial<select name="re" required><option value="">Selecione</option>${r.efetivo.map(p=>'<option value="'+e(p.re)+'">'+e([p.posto,p.re,p.nomeGuerra||p.nome,p.pelotao].filter(Boolean).join(' · '))+'</option>').join('')}</select></label>
+  <form class="oc-ft-grid" id="fcFormFt"><label>Policial<select name="re" required><option value="">Selecione</option>${r.efetivo.slice().sort(ordenarConsultaEfetivoHierarquiaReal).map(p=>'<option value="'+e(p.re)+'">'+e([p.posto,p.re,p.nomeGuerra||p.nome,p.pelotao].filter(Boolean).join(' · '))+'</option>').join('')}</select></label>
   <label>Quantidade de dias<input name="quantidade" type="number" min="1" max="365" step="1" value="1" required></label>
   <label class="oc-ft-largo">Motivo da concessão<textarea name="motivo" maxlength="400" required rows="2"></textarea></label>
   <div class="ep-acoes oc-ft-largo"><button class="btn-page btn-primary-soft" type="submit">CONCEDER FC</button></div></form>
@@ -9897,7 +9897,7 @@ function epMesclarResenhaFt(payload,auto){
       }catch(e){const box=document.getElementById('ocFtConteudo');if(box)box.innerHTML='<p>'+escapar(e.message)+'</p><button class="btn-page" onclick="abrirSubpaginaOcorrencias(\''+id+'\')">TENTAR NOVAMENTE</button>';}
     }
     function ocFtOptionsEquipe(re) {
-      return '<option value="">Selecione o policial</option>'+OC_FT_CATALOGOS.efetivo.map(p=>'<option value="'+escaparAttr(p.re)+'" '+(p.re===re?'selected':'')+'>'+escapar([p.posto,p.re,p.nomeGuerra||p.nome].join(' '))+'</option>').join('');
+      return '<option value="">Selecione o policial</option>'+OC_FT_CATALOGOS.efetivo.slice().sort(ordenarConsultaEfetivoHierarquiaReal).map(p=>'<option value="'+escaparAttr(p.re)+'" '+(p.re===re?'selected':'')+'>'+escapar([p.posto,p.re,p.nomeGuerra||p.nome].join(' '))+'</option>').join('');
     }
     function ocFtAdicionarEquipe(){const box=document.getElementById('ocFtEquipe');box.insertAdjacentHTML('beforeend','<div class="oc-ft-dinamico"><select data-oc-equipe aria-label="Policial da equipe">'+ocFtOptionsEquipe('')+'</select><button type="button" class="btn-page" onclick="this.parentElement.remove()" aria-label="Remover policial">REMOVER</button></div>');}
     function ocFtAdicionarApoio(){document.getElementById('ocFtApoio').insertAdjacentHTML('beforeend','<div class="oc-ft-dinamico"><input data-oc-apoio maxlength="60" placeholder="Prefixo da viatura de apoio" aria-label="Prefixo da viatura de apoio"><button type="button" class="btn-page" onclick="this.parentElement.remove()">REMOVER</button></div>');}
@@ -12891,7 +12891,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function montarEditor(curso={}) {
         if(!dados.pode_editar) return;
         const efetivo=dados.efetivo||[];
-        const opcoes=efetivo.map(p=>'<option value="'+escaparAttr(p.id)+'" '+(p.id===curso.policial_id?'selected':'')+'>'+escapar([p.posto,p.re,p.nome].filter(Boolean).join(' · '))+'</option>');
+        const opcoes=efetivo.slice().sort(ordenarConsultaEfetivoHierarquiaReal).map(p=>'<option value="'+escaparAttr(p.id)+'" '+(p.id===curso.policial_id?'selected':'')+'>'+escapar([p.posto,p.re,p.nome].filter(Boolean).join(' · '))+'</option>');
         if(curso.policial_id&&!efetivo.some(p=>p.id===curso.policial_id)) opcoes.unshift('<option value="'+escaparAttr(curso.policial_id)+'" selected>'+escapar(curso.policial)+' · Inativo</option>');
         editor.innerHTML=`<h2>${curso.id?'Editar curso':'Novo curso'}</h2>
           <form class="eap-form-grid">
@@ -13186,7 +13186,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
       function montarEditor(registro={}) {
         const efetivo=dados?.efetivo||[];
-        const opcoes=efetivo.map(p=>'<option value="'+escaparAttr(p.id)+'" '+(p.id===registro.policial_id?'selected':'')+'>'+escapar([p.posto,p.re,p.nome].filter(Boolean).join(' · '))+'</option>');
+        const opcoes=efetivo.slice().sort(ordenarConsultaEfetivoHierarquiaReal).map(p=>'<option value="'+escaparAttr(p.id)+'" '+(p.id===registro.policial_id?'selected':'')+'>'+escapar([p.posto,p.re,p.nome].filter(Boolean).join(' · '))+'</option>');
         editor.innerHTML=`<h2>${registro.id?'Editar afastamento':'Novo afastamento'}</h2>
           <form class="eap-form-grid">
             <label class="span3">Policial<select name="policial_id" required><option value="">Selecione</option>${opcoes.join('')}</select></label>
@@ -13836,6 +13836,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         for(const [campo,motivo] of Object.entries({comando:'Comando',afastamentos:'Afastamento',btalhao:'À disposição',folgas:'Folga',cursos:'Curso',tatico:'Força Tática',rocam:'ROCAM'}))
           marcarTexto(m,campo==='folgas'?linhas6(formData.folgas).filter(v=>!Object.values(formData.controle6?.gerados?.folgas||{}).includes(v)).join('\n'):formData[campo],motivo);
         for(const re of formData.servicoAdm.celulas)if(re)m.set(chaveRE(re),'Administrativo');
+        for(const k of grupos6()){
+          const geradas=Object.values(formData.controle6?.gerados?.[k]||{});
+          marcarTexto(m,linhas6(formData[k]).filter(v=>!geradas.includes(v)).join('\n'),'Folga');
+        }
         for(const x of formData.folgasManuais)if(x.re)m.set(chaveRE(x.re),'Folga');
         for(const s of editor.querySelectorAll('[data-op-pol],[data-op-pol0],[data-op-pol1]'))if(s.value)m.set(chaveRE(s.value),'Equipe operacional');
         formData.demaisV2.anteriores.forEach(t=>marcarTexto(m,t,'Texto anterior'));
@@ -13844,16 +13848,22 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function atualizarDemais(){
         const d=formData.demaisV2,fora=ocupados(),usados=new Set();
         for(const r of d.listas.flat())if(r.re&&!r.auto)usados.add(chaveRE(r.re));
-        const fixas={'TREINAMENTO':[0,'TDS/TCI'],'EQ CMT CIA FT':[1,'Equipe Cia FT']};
-        for(const p of police){
-          const fixa=fixas[normalizarTexto(p.funcao)],id=chaveRE(p.re);
-          if(!fixa||!id||pendencias.length||fora.has(id)||usados.has(id)||d.omitidos.includes(id))continue;
-          const [lado,funcao]=fixa;
-          if(!d.listas.flat().some(r=>r.auto===id))d.listas[lado].push({auto:id,re:p.re,funcao,horario:''});
-        }
-        for(const a of d.listas)for(let i=a.length-1;i>=0;i--){
-          const r=a[i],p=porRE(r.re);
-          if(r.auto&&!r.editado&&!pendencias.length&&(fora.has(r.auto)||usados.has(r.auto)||!fixas[normalizarTexto(p?.funcao)]))a.splice(i,1);
+        for(const [lado,funcao,rotulo] of [[0,'TREINAMENTO','TCI/TDS'],[1,'EQ CMT CIA FT','Equipe Cia FT']]){
+          const a=d.listas[lado],elegiveis=police.filter(p=>norm5(p.funcao)===funcao&&!/^INATIV/.test(norm5(p.status)));
+          const ids=new Set(elegiveis.map(id6));
+          for(const r of a){
+            if(r.auto||['TDS TCI','TCI TDS','EQUIPE CIA FT'].includes(norm5(r.funcao)))r.fixa8=true;
+            if(r.fixa8&&r.funcao==='TDS/TCI')r.funcao=rotulo;
+            if(r.auto&&(!ids.has(r.auto)||fora.has(r.auto)||usados.has(r.auto)))r.re='';
+          }
+          for(const p of elegiveis){
+            const id=id6(p);
+            if(!id||pendencias.length||fora.has(id)||usados.has(id)||d.omitidos.includes(id))continue;
+            let r=a.find(x=>x.auto===id)||a.find(x=>x.fixa8&&!x.re&&!x.auto&&!x.editado);
+            if(!r){r={funcao:rotulo,horario:'',fixa8:true};a.push(r);}
+            r.auto=id;r.re=p.re;
+          }
+          if(!a.some(r=>r.fixa8))a.unshift({fixa8:true,funcao:rotulo,re:'',horario:''});
         }
         let conflito=false;
         for(const [i,a] of d.listas.entries()){
@@ -13875,7 +13885,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         return !conflito&&(!pendencias.length||!d.listas.flat().some(r=>r.re));
       }
       function montarDemais(){
-        return `<div class="mais-grupo">${lados.map((k,i)=>`<section data-lado="${i}"><h3>Demais escalas — lado ${i?'direito':'esquerdo'}</h3><div id="demais${i}"></div><button type="button" data-incluir class="btn-page">+ Adicionar policial</button>${formData.demaisV2.anteriores[i]?'<label>Texto do rascunho anterior<textarea data-anterior rows="3">'+esc(formData.demaisV2.anteriores[i])+'</textarea></label>':''}</section>`).join('')}</div><div id="maisAviso" role="status"></div><div class="mais-os">${textArea('osTatico','Ordens de Serviço e operações — Força Tática',formData.osTatico,true,6)}${textArea('osRocam','Ordens de Serviço e operações — ROCAM',formData.osRocam,true,6)}</div>`;
+        return `<div class="mais-grupo">${lados.map((k,i)=>`<section data-lado="${i}"><h3>Demais escalas — lado ${i?'direito':'esquerdo'}</h3><div id="demais${i}"></div><button type="button" data-incluir class="btn-page">+ Adicionar escala ou policial</button>${formData.demaisV2.anteriores[i]?'<label>Texto do rascunho anterior<textarea data-anterior rows="3">'+esc(formData.demaisV2.anteriores[i])+'</textarea></label>':''}</section>`).join('')}</div><div id="maisAviso" role="status"></div><div class="mais-os">${textArea('osTatico','Ordens de Serviço e operações — Força Tática',formData.osTatico,true,6)}${textArea('osRocam','Ordens de Serviço e operações — ROCAM',formData.osRocam,true,6)}</div>`;
       }
       function ligarDemais(){
         const d=formData.demaisV2;
@@ -13908,7 +13918,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const d=formData.demaisV2;
         for(const [i,k] of lados.entries()){
           const lista=d.listas[i];
-          if(lista.some(r=>!r.re&&(r.funcao||r.horario))){msg.textContent='Selecione o policial em Demais escalas ou remova a linha incompleta.';return false;}
+          if(lista.some(r=>!r.re&&!r.fixa8&&(r.funcao||r.horario))){msg.textContent='Selecione o policial em Demais escalas ou remova a linha incompleta.';return false;}
           formData[k]=[...lista.filter(r=>r.re).map(r=>[r.funcao,fullName(porRE(r.re)),r.horario].filter(Boolean).join(' | ')),d.anteriores[i]].filter(Boolean).join('\n');
         }
         return true;
@@ -14170,7 +14180,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         #ass5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
         #ass5 label{display:flex;flex-direction:column;align-items:stretch;gap:11px;background:linear-gradient(135deg,#eef2f6,#fff);padding:15px;border:1px solid #ccd5df;border-radius:12px;color:#172636;font:bold 14px system-ui;text-align:left;min-width:0}
         #ass5 select{color:#172636;font:13px system-ui;background:white;width:100%;min-width:0;border:1px solid #bac7d3;border-radius:7px;padding:9px 5px}
-        #ass5 output{font:13px/1.4 system-ui;color:#374e65;overflow-wrap:anywhere}
+        #ass5 output{font:700 13px/1.4 system-ui;color:#374e65;overflow-wrap:anywhere}
         @media(max-width:780px){#ass5{grid-template-columns:1fr}}
         </style><div id="ass5">${cargos5.map(c=>`<label>${c.titulo}
           <select aria-label="${c.titulo}" data-cargo="${c.key}" ${c.lista.length?'':'disabled'}><option value="">${c.lista.length?'Selecione o policial':'Sem policial cadastrado'}</option>
@@ -14194,11 +14204,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       function pdf5(){
         const xs=[139,537,1028,1513],ctx=document.createElement('canvas').getContext('2d');
-        ctx.font='17px Arial';
+        ctx.font='bold 17px Arial';
         return `<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#111">${cargos5.map((c,i)=>{
           const [nome,cargo]=linhasAss5(c),w=xs[i+1]-xs[i]-16,x=(xs[i+1]+xs[i])/2;
           const fit=ctx.measureText(nome).width>w?'textLength="'+w+'" lengthAdjust="spacingAndGlyphs"':'';
-          return `<text x="${x}" y="2154" ${fit}>${esc(nome)}</text><text x="${x}" y="2177" font-weight="bold">${esc(cargo)}</text>`;
+          return `<text x="${x}" y="2154" font-weight="bold" ${fit}>${esc(nome)}</text><text x="${x}" y="2177" font-weight="bold">${esc(cargo)}</text>`;
         }).join('')}</g></svg>`;
       }
       const circ6={oficiais:'Oficiais PM',sargentos:'Subtenentes e Sargentos PM',cabos:'Cabos PM',soldados:'Soldados PM'};
@@ -14246,24 +14256,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             lista.push({p,tipo,ini,fim,dia,bopm:g.BOPM,nat:g.NATUREZA||g['NATUREZA DA OCORRENCIA']});
           }
         }
-        const fila=lista.filter(r=>['FF','FM'].includes(r.tipo)&&!texto6(r));
-        async function obter(){
-          while(fila.length){
-            const r=fila.shift(),re=id6(r.p);
-            try{
-              if(r.tipo==='FM'){
-                const resp=await chamarApi('auditar_controle_folgas',{re},{semCache:true});
-                const ev=asArray(resp?.dados?.auditoria?.eventos).filter(e=>e.codigo==='FM'&&e.dataISO===data.data);
-                if(ev.length===1)[r.ini,r.fim]=datas6(ev[0].creditoConsumido);
-              }else{
-                const d=await ocFtApi('ocorrencias_listar',{re}),ids=new Set(asArray(d.creditosFF).filter(c=>c.gozadaEm===data.data).map(c=>c.id));
-                const matches=asArray(d.ocorrencias).filter(o=>(!r.bopm||String(o.bopm).trim()===r.bopm)&&(!r.dia||r.dia===o.data)&&(ids.size?ids.has(o.id):r.bopm&&r.dia));
-                if(matches.length===1){const o=matches[0];r.bopm=o.bopm;r.nat=o.natureza;r.dia=datas6(o.data)[0];}
-              }
-            }catch(e){/* A pendência é exibida no formulário. */}
-          }
-        }
-        await Promise.all([obter(),obter()]);
+        if(!Array.isArray(data.controle8))throw Error('Atualize a API da escala para a R8 antes de carregar os dados.');
         registros6=lista;
         servico6=pels.size?[...pels]:[pel6(pelEmServicoDejemRocam(data.data))];
       }
@@ -14276,6 +14269,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           if(adm6(d))fixos6.set(id,{p,tipo:'Folga ADM'});
           else if(!d&&pel&&!servico6.includes(pel))fixos6.set(id,{p,tipo:'Folga do '+pel+'º Pel'});
         }
+        origem8=new Map(fixos6);
         for(const r of registros6)fixos6.set(id6(r.p),r);
         if(!formData.controle6){
           formData.controle6={gerados:{},omitidos:[]};
@@ -14287,10 +14281,106 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function grupos6(){
         return Object.keys(circ6).map(g=>'folgas_'+g);
       }
+      let controle8=new Map(),ocup8=new Map(),emCurso8=false,origem8=new Map();
+      function aplicar8(ev){
+        const id=chaveRE(ev.re),p=porRE(id);
+        if(!p)return;
+        controle8.set(id,ev);
+        if(ev.cancelada){
+          fixos6.delete(id);
+          if(origem8.has(id))fixos6.set(id,origem8.get(id));
+          if(ev.tipo==='FOL')fixos6.set(id,{p,tipo:'Folga'});
+          if(impedimentos.get(id)==='Folga')impedimentos.delete(id);
+          if(ev.tipo==='FOL'||adm6(admDia6.get(id)))impedimentos.set(id,'Folga');
+        }else{
+          const [ini,fim]=datas6(ev.periodo),c=ev.credito||{};
+          fixos6.set(id,{p,tipo:ev.tipo,ini:c.ini||ini,fim:c.fim||fim,nat:c.nat,bopm:c.bopm,dia:c.dia});
+          impedimentos.set(id,'Folga');
+        }
+        formData.folgasManuais=formData.folgasManuais.filter(m=>!(chaveRE(m.re)===id&&['FM','FF'].includes(m.tipo)));
+        formData.controle6.omitidos=formData.controle6.omitidos.filter(x=>x!==id);
+      }
+      function iniciar8(data){
+        controle8=new Map();
+        for(const ev of asArray(data.controle8))aplicar8(ev);
+      }
+      function livres8(ocup){
+        ocup8=ocup;
+        const usados=new Map(ocup);
+        for(const k of [...grupos6(),'folgas'])marcarTexto(usados,formData[k],'Folga');
+        for(const sel of editor.querySelectorAll('[data-circ8]')){
+          const anterior=sel.value;
+          const lista=police.filter(p=>rankClass(p)===sel.dataset.circ8&&!usados.has(id6(p))&&!/^INATIV/.test(norm5(p.status)));
+          sel.innerHTML='<option value="">'+(lista.length?'Selecionar policial':'Nenhum disponível')+'</option>'+lista.map(p=>`<option value="${id6(p)}">${esc(fullName(p))}</option>`).join('');
+          sel.value=lista.some(p=>id6(p)===anterior)?anterior:'';
+          sel.disabled=!lista.length;
+          sel.onchange=()=>{
+            const p=porRE(sel.value);if(!sel.value||!p)return;
+            const k='folgas_'+rankClass(p);
+            formData[k]=[formData[k],fullName(p)].filter(Boolean).join('\n');
+            editor.querySelector('[data-field="'+k+'"]').value=formData[k];
+            formData.controle6.omitidos=formData.controle6.omitidos.filter(x=>x!==id6(p));
+            atualizarDemais();
+          };
+        }
+      }
+      function controles8(){
+        const box=editor.querySelector('#pend6'),rows=[];
+        for(const [id,r] of fixos6){
+          if(!['FM','FF'].includes(r.tipo))continue;
+          const ev=controle8.get(id),ativo=ev&&!ev.cancelada;
+          if(!ativo&&(ocup8.has(id)||formData.controle6.omitidos.includes(id)))continue;
+          const texto=ativo?texto6(r):'';
+          const botao=ativo?(ev.escala?`<button type="button" class="btn-page" data-estorno="${id}">Cancelar ${r.tipo}</button>`:'Registro do Controle de Folgas'):`<button type="button" class="btn-page" data-consulta="${id}">Consultar ${r.tipo}</button>`;
+          rows.push(`<div class="linha8" ${!texto?'data-pendente8':''}><span>${esc(texto||fullName(r.p)+' · '+r.tipo+(ativo?' — Confira a referência no Controle de Folgas.':''))}</span>${botao}</div>`);
+        }
+        box.innerHTML=rows.join('');
+        box.onclick=e=>{
+          const id=e.target.dataset.consulta||e.target.dataset.estorno,r=fixos6.get(id);
+          if(r)acao8(r.p,r.tipo,!!e.target.dataset.estorno);
+        };
+      }
+      async function acao8(p,tipo,cancelar=false){
+        if(emCurso8)return;
+        const id=id6(p),ev=controle8.get(id),f=formData,usuario=APP.usuario,data=f.data;
+        const nota=t=>{if(editor.isConnected&&formData===f)editor.querySelector('#nota8').textContent=t;};
+        if(data!==dataEl.value)return nota('Recarregue a data selecionada.');
+        if(!cancelar&&(f.folgasManuais.some(m=>chaveRE(m.re)===id&&m.tipo!==tipo)||ocup8.has(id)||ev&&!ev.cancelada||['FM','FF'].includes(fixos6.get(id)?.tipo)&&fixos6.get(id).tipo!==tipo))return nota('Confira o empenho ou a folga já registrada para este policial.');
+        emCurso8=true;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
+        async function enviar(operacao,extra={}){
+          const resp=await chamarApi('folga_escala_r8',{data,re:id,tipo,operacao,...extra},{semCache:true});
+          if(!resp?.ok)throw Error(resp?.erro||'Não houve confirmação do Controle de Folgas.');
+          return resp.dados;
+        }
+        try{
+          let dados={evento:ev?.id||''},txt='Cancelar '+tipo+' de '+fullName(p)+' em '+labelDate(data)+' e devolver o crédito ao saldo?';
+          if(!cancelar){
+            nota('Consultando '+tipo+' de '+fullName(p)+'…');
+            const d=await enviar('consultar'),lista=d.lista||[];
+            if(!lista.length)return nota('Nenhuma '+tipo+' disponível para '+fullName(p)+' nesta data.');
+            const rotulo=c=>tipo==='FF'?'BOPM '+c.bopm+' ('+c.nat+') · '+dateCompact(c.dia):c.periodo;
+            txt=fullName(p)+' · '+labelDate(data)+'\n\n'+lista.map((c,i)=>(i?'• ':'✓ ')+rotulo(c)).join('\n')+'\n\nSerá baixada a mais antiga: '+rotulo(lista[0])+'.';
+            dados={base:d.base,credito:lista[0].id};
+          }
+          if(!editor.isConnected||APP.usuario!==usuario||f!==formData)return;
+          nota('');
+          const sim=await confirmarToastFt(cancelar?'CANCELAR '+tipo:'CONSULTAR '+tipo,txt,{confirmar:cancelar?'CONFIRMAR ESTORNO':'CONFIRMAR '+tipo,cancelar:'VOLTAR'});
+          if(!sim||!editor.isConnected||APP.usuario!==usuario||f!==formData)return;
+          if(!cancelar&&(ocup8.has(id)||f.folgasManuais.some(m=>chaveRE(m.re)===id&&m.tipo!==tipo)))throw Error('O empenho mudou. Consulte novamente.');
+          nota('Atualizando o Controle de Folgas…');
+          const resposta=await enviar(cancelar?'cancelar':'confirmar',dados);
+          if(!resposta?.controle8)throw Error('Recarregue a escala para conferir o lançamento.');
+          if(f!==formData||usuario!==APP.usuario||!editor.isConnected)return;
+          aplicar8(resposta.controle8);
+          atualizarDemais();
+          nota(fullName(p)+' · '+tipo+(cancelar?' cancelada. Saldo recalculado.':' registrada no Controle de Folgas.'));
+        }catch(e){nota((e.message||String(e))+' Confira o Controle de Folgas antes de repetir.');}
+        finally{emCurso8=false;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=false;}
+      }
       function painel6(){
         return `<div class="elab-note">Em serviço: ${servico6.map(n=>n+'º Pel').join(' e ')}. Os círculos são editáveis. Depoimentos não retiram o policial da folga.</div>
-        <div class="elab-grid" style="margin:10px 0">${Object.entries(circ6).map(([k,t])=>textArea('folgas_'+k,t,formData['folgas_'+k],false,6)).join('')}</div>
-        <div id="pend6" role="status"></div>`;
+        <div class="elab-grid" style="margin:10px 0">${Object.entries(circ6).map(([k,t])=>`<div class="circ8">${textArea('folgas_'+k,t,formData['folgas_'+k],false,6)}<select aria-label="Adicionar em ${t}" data-circ8="${k}"></select></div>`).join('')}</div>
+        <style>.circ8{min-width:0}.circ8 select{margin:6px 0 12px;width:100%;border-radius:8px;border:1px solid #bdcbd6;padding:10px;color:#192639;background:#fff}.linha8{display:flex;gap:10px;align-items:center;justify-content:space-between;font:13px/1.4 system-ui;padding:10px;background:#f3f6f9;color:#13263a;border-bottom:1px solid #d2dce5}.linha8 button{white-space:nowrap}.linha8 [data-estorno]{color:#912434}#nota8:not(:empty){padding:12px;background:#fff4d8;color:#673b09}</style><div id="pend6"></div><div id="nota8" role="status"></div>`;
       }
       function atualizar6(){
         if(!formData?.controle6||!editor.querySelector('#pend6'))return;
@@ -14332,23 +14422,22 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const texto=m?.padrao||texto6(r);
           if(livres[campo].some(v=>v.includes(p.re)&&/Folga (Mensal|Flagrante)/i.test(v)))continue;
           if(texto)gerados[campo][id]=texto;
-          else avisos.push(`<button type="button" class="btn-page" data-completar="${id}">Completar ${r.tipo} · ${esc(fullName(p))}</button> ${r.tipo==='FM'?'Confira o período utilizado.':'Confira BOPM, natureza e data.'}`);
         }
         for(const k of campos){
           const el=editor.querySelector('[data-field="'+k+'"]');
-          const valor=[...livres[k],...Object.values(gerados[k])].join('\n');
+          const linhas8=[...livres[k],...Object.values(gerados[k])];
+          if(grupos6().includes(k)){
+            const identificadas=linhas8.map(v=>({v,p:achar6(v)})).filter(x=>x.p);
+            identificadas.sort((a,b)=>ordenarConsultaEfetivoHierarquiaReal(a.p,b.p));
+            let i8=0;
+            linhas8.forEach((v,i)=>{if(achar6(v))linhas8[i]=identificadas[i8++].v;});
+          }
+          const valor=linhas8.join('\n');
           if(el&&el.value!==valor&&!(el===document.activeElement&&el.value.trim()===valor.trim()))el.value=valor;
           f[k]=el?el.value:valor;
         }
         s.gerados=gerados;
-        const box=editor.querySelector('#pend6');
-        box.innerHTML=avisos.length?'<div class="elab-note">'+avisos.join('<br>')+'</div>':'';
-        box.onclick=e=>{
-          const r=fixos6.get(e.target.dataset.completar);if(!r)return;
-          for(const [k,v] of Object.entries({Pol:r.p.re,Tipo:r.tipo,Bopm:r.bopm,Natureza:r.nat,Data:r.dia,Ini:r.ini,Fim:r.fim}))editor.querySelector('#folga'+k).value=v||'';
-          editor.querySelector('#folgaTipo').onchange();
-          editor.querySelector(r.tipo==='FM'?'#folgaIni':'#folgaNatureza').focus();
-        };
+        livres8(ocup);controles8();
       }
       function ligar6(){
         for(const k of [...grupos6(),'folgas']){
@@ -14356,7 +14445,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           el.addEventListener('change',()=>{
             const s=formData.controle6;
             for(const [id,v] of Object.entries(s.gerados[k]||{}))if(!linhas6(el.value).includes(v)&&!linhas6(el.value).some(x=>id6(achar6(x))===id)&&!s.omitidos.includes(id))s.omitidos.push(id);
-            atualizar6();
+            atualizarDemais();
           });
         }
       }
@@ -14411,7 +14500,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         <section class="modal-card" aria-label="Quadro de viaturas" id="vtrEscalaR2" style="margin-top:12px">${blocoVtr()}</section>
         ${section('Assinaturas',painel5())}
         ${section('Licenças e afastamentos',`<div class="elab-note">Dados do App FT. “À disposição do Batalhão” é lançado no campo próprio. “Restrições Operacionais” devem ser direcionadas manualmente pelo elaborador.</div>${painelLic()}<div class="elab-grid">${textArea('btalhao','À disposição do Batalhão — somente policiais com essa classificação',formData.btalhao,true,3)}</div>`)}
-        ${section('Folgas por círculo',`${painel6()}<div class="elab-tools"><label>Policial<select id="folgaPol"><option value="">Selecione</option>${options}</select></label><label>Tipo<select id="folgaTipo"><option value="FF">FF — Folga flagrante</option><option value="FM">FM — Folga mensal</option><option value="FC">FC — Folga compensatória</option><option value="ADM">Folga administrativa</option></select></label><label id="folgaBopmWrap">Nº BOPM<input id="folgaBopm"></label><label id="folgaNaturezaWrap">Natureza<input id="folgaNatureza"></label><label id="folgaDataWrap">Data FF<input id="folgaData" type="date"></label><label id="folgaIniWrap" style="display:none">Início referência<input id="folgaIni" type="date"></label><label id="folgaFimWrap" style="display:none">Término referência<input id="folgaFim" type="date"></label><label id="folgaJustWrap" style="display:none">Justificativa<input id="folgaJust"></label><label id="folgaSemanaWrap" style="display:none">Semana de referência<input id="folgaSemana" placeholder="23NOV26 a 27NOV26"></label></div><button type="button" class="btn-page" id="folgaAdd" style="margin-top:10px">ADICIONAR FOLGA</button><ul class="elab-list">${folgasRows}</ul><div class="elab-grid">${textArea('folgas','Folgas pré-preenchidas do app e lançamentos — editável',formData.folgas,true,8)}</div>`)}
+        ${section('Folgas por círculo',`${painel6()}<div class="elab-tools"><label>Policial<select id="folgaPol"><option value="">Selecione</option>${options}</select></label><label>Tipo<select id="folgaTipo"><option value="FF">FF — Folga flagrante</option><option value="FM">FM — Folga mensal</option><option value="FC">FC — Folga compensatória</option><option value="ADM">Folga administrativa</option></select></label><label id="folgaJustWrap" style="display:none">Justificativa<input id="folgaJust"></label><label id="folgaSemanaWrap" style="display:none">Semana de referência<input id="folgaSemana" placeholder="23NOV26 a 27NOV26"></label></div><button type="button" class="btn-page" id="folgaAdd" style="margin-top:10px">ADICIONAR FOLGA</button><ul class="elab-list">${folgasRows}</ul><div class="elab-grid">${textArea('folgas','Folgas pré-preenchidas do app e lançamentos — editável',formData.folgas,true,8)}</div>`)}
         ${section('Alterações',`<div class="elab-grid">${textArea('alteracoesTatico','Alterações Força Tática — FF, FM, FC e demais lançamentos',formData.alteracoesTatico,true,4)}${textArea('alteracoesTaticoInfo','Informações adicionais Força Tática (ex.: endereço de revista)',formData.alteracoesTaticoInfo,true,3)}${textArea('alteracoesRocam','Alterações ROCAM — FF, FM, FC e demais lançamentos',formData.alteracoesRocam,true,4)}${textArea('alteracoesRocamInfo','Informações adicionais ROCAM (ex.: endereço de revista)',formData.alteracoesRocamInfo,true,3)}${textArea('alteracoesAdm','Alterações Administração — folgas, ME, junção de meios e FC',formData.alteracoesAdm,true,4)}</div>`)}
         ${section('Cursos e estágios',`<div class="elab-grid">${textArea('cursos','Tipo/nome do curso, policial, início e término',formData.cursos,true,5)}</div><div class="elab-note">O policial é considerado empenhado até o término do curso. No dia seguinte, deve ser destinado a outro campo da escala.</div>`)}
         ${section('Conferência',`<div class="elab-grid">${textArea('conferencia','Observações de conferência',formData.conferencia,true,3)}</div><div class="elab-note">O campo Conferência Alterações é preenchido com nome completo e graduação de quem estiver cadastrado como Cmt Cia FT.</div>`)}
@@ -14424,7 +14513,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         editor.querySelectorAll('[data-adm-cell]').forEach((el,i)=>{el.value=formData.servicoAdm?.celulas?.[i]||'';});
         syncAdminFields();
         const folgaType=editor.querySelector('#folgaTipo'), depoType=editor.querySelector('#depoTipo');
-        function updateFolgaInputs(){const t=folgaType.value;['folgaBopmWrap','folgaNaturezaWrap','folgaDataWrap'].forEach(id=>editor.querySelector('#'+id).style.display=t==='FF'?'grid':'none');['folgaIniWrap','folgaFimWrap'].forEach(id=>editor.querySelector('#'+id).style.display=t==='FM'?'grid':'none');editor.querySelector('#folgaJustWrap').style.display=(t==='FC')?'grid':'none';editor.querySelector('#folgaSemanaWrap').style.display=t==='ADM'?'grid':'none';}
+        function updateFolgaInputs(){const t=folgaType.value;
+          editor.querySelector('#folgaAdd').textContent=['FM','FF'].includes(t)?'Consultar '+t:'Adicionar folga';
+          editor.querySelector('#folgaJustWrap').style.display=t==='FC'?'grid':'none';
+          editor.querySelector('#folgaSemanaWrap').style.display=t==='ADM'?'grid':'none';
+        }
         function updateDepoLocal(){editor.querySelector('#depoLocalWrap').style.display=depoType.value==='PRESENCIAL'?'grid':'none';}
         folgaType.onchange=updateFolgaInputs;depoType.onchange=updateDepoLocal;updateFolgaInputs();updateDepoLocal();
         const opSel=editor.querySelector('#elabOpDia'),opMod=editor.querySelector('#elabOpModalidade'),teamSel=editor.querySelector('#elabOpEquipe');
@@ -14432,8 +14525,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         atualizarEquipes=updateTeams;ligar6();ligar5();ligarLic();ligarDemais();ligarQuadroVtr();
         opMod.onchange=updateTeams;editor.querySelectorAll('[data-field="tatico"],[data-field="rocam"]').forEach(el=>el.addEventListener('input',updateTeams));updateTeams();
         editor.querySelector('#elabOpVincular').onclick=()=>{const o=formData.operacoesDia?.[Number(opSel.value)],idx=Number(teamSel.value),field=opMod.value==='ROCAM'?'rocam':'tatico',ta=editor.querySelector(`[data-field="${field}"]`);if(!o||!Number.isFinite(idx)||!ta){msg.textContent='Selecione uma operação e uma equipe correspondente.';return;}const lines=String(ta.value||'').split('\n'),nome=o.nome||o.operacao||'Operação';if(!lines[idx-1]?.startsWith('OPERAÇÃO: '+nome))lines.splice(idx,0,`OPERAÇÃO: ${nome}`);ta.value=lines.join('\n');formData[field]=ta.value;msg.textContent='Operação vinculada à equipe selecionada.';updateTeams();};
-        editor.querySelector('#folgaAdd').onclick=()=>{const p=police.find(x=>String(x.re)===editor.querySelector('#folgaPol').value);if(!p){msg.textContent='Selecione o policial da folga.';return;}const t=folgaType.value;let texto='';const id=fullName(p);if(t==='FF'){if(!editor.querySelector('#folgaBopm').value||!editor.querySelector('#folgaNatureza').value||!editor.querySelector('#folgaData').value){msg.textContent='Preencha BOPM, natureza e data da FF.';return;}texto=`FF - ${id}. Folga flagrante BOPM ${editor.querySelector('#folgaBopm').value} (${editor.querySelector('#folgaNatureza').value}) de ${dateCompact(editor.querySelector('#folgaData').value)} - Aut. Pelo Cmt. de Cia.`;}else if(t==='FM'){const a=editor.querySelector('#folgaIni').value,b=editor.querySelector('#folgaFim').value;if(!a||!b){msg.textContent='Preencha o período de referência da FM.';return;}texto=`FM - ${id}. Folga Mensal Ref. aos dias trabalhados entre ${dateCompact(a)} a ${dateCompact(b)} - Portaria do Cmt. G PM1-7/02/23 - Aut. Pelo Cmt. de Cia.`;}else if(t==='FC'){const j=editor.querySelector('#folgaJust').value.trim();if(!j){msg.textContent='Informe a justificativa da FC.';return;}texto=`FC - ${id}. Folga adequação escala - ${j} - Aut. Pelo Cmt. de Cia.`;}else{const s=editor.querySelector('#folgaSemana').value.trim();if(!s){msg.textContent='Informe a semana de referência da folga administrativa.';return;}texto=`${id}. Folga junção de meios referente a semana ${s}. Aut. Pelo Cmt. de Cia.`;}const padrao=texto6({p,tipo:t,ini:editor.querySelector('#folgaIni').value,fim:editor.querySelector('#folgaFim').value,dia:editor.querySelector('#folgaData').value,bopm:editor.querySelector('#folgaBopm').value.trim(),nat:editor.querySelector('#folgaNatureza').value.trim()});
-        if(['FM','FF'].includes(t)&&!padrao){msg.textContent='Confira os dados da folga.';return;}
+        editor.querySelector('#folgaAdd').onclick=()=>{const p=police.find(x=>String(x.re)===editor.querySelector('#folgaPol').value);if(!p){msg.textContent='Selecione o policial da folga.';return;}const t=folgaType.value;let texto='';const id=fullName(p);if(['FM','FF'].includes(t))return acao8(p,t);if(t==='FC'){const j=editor.querySelector('#folgaJust').value.trim();if(!j){msg.textContent='Informe a justificativa da FC.';return;}texto=`FC - ${id}. Folga adequação escala - ${j} - Aut. Pelo Cmt. de Cia.`;}else{const s=editor.querySelector('#folgaSemana').value.trim();if(!s){msg.textContent='Informe a semana de referência da folga administrativa.';return;}texto=`${id}. Folga junção de meios referente a semana ${s}. Aut. Pelo Cmt. de Cia.`;}const padrao='';
+        if(ocup8.has(id6(p))||controle8.has(id6(p))&&!controle8.get(id6(p)).cancelada){msg.textContent='Policial já empenhado ou com folga vinculada.';return;}
         formData.folgasManuais=formData.folgasManuais.filter(x=>!x.r6||chaveRE(x.re)!==id6(p));
         formData.folgasManuais.push({re:p.re,tipo:t,texto:padrao?t+' — '+(t==='FM'?'Folga Mensal':'Folga Flagrante')+' - '+id:texto,padrao,r6:true});
         renderEditor();msg.textContent='Folga incluída na descrição e no campo de folgas do círculo correspondente.';};
@@ -14443,7 +14536,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         btnSave.disabled=false;btnPdf.disabled=false;
       }
       function createForm(data,extra){
-        police=asArray(data.efetivo).slice().sort((a,b)=>String(a.postoGrad||'').localeCompare(String(b.postoGrad||''),'pt-BR')||String(a.nomeGuerra||'').localeCompare(String(b.nomeGuerra||''),'pt-BR'));
+        police=asArray(data.efetivo).slice().sort(ordenarConsultaEfetivoHierarquiaReal);
         const res=extra?.resenhas?.dados?.resenhas||[],team={FT:[],ROCAM:[]},absenceItems=[],folgaItems=[],alerts=[];
         res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].map(prefixoOperacionalEscala).join(' / ').replace(/ \/ $/,''):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)&&(t!=='ROCAM'||!/(moto|viatura|vtr|prefixo)/i.test(f))),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
         const dia=new Date(data.data+'T12:00:00Z').getUTCDay(),keys=['dom','seg','ter','qua','qui','sex','sab'],dkey=keys[dia];
@@ -14482,7 +14575,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         iniciar5(saved);
         if(!Array.isArray(formData.licR4))formData.licR4=lerLic(formData.afastamentos);
         iniciar6(data,dkey,saved);
-        iniciarDemais(data,extra,dkey,absenceItems,folgaItems);
+        iniciarDemais(data,extra,dkey,absenceItems,folgaItems);iniciar8(data);
         renderEditor();
       }
       async function load(){msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
@@ -14564,7 +14657,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>formData[el.dataset.field]=el.value);
         if(avisoLic()){msg.textContent=avisoLic();editor.querySelector('#licR4').scrollIntoView();return;}
         const fol6=pdf6();
-        if(fol6.falhas.length||editor.querySelector('#pend6 button')){msg.textContent=fol6.falhas.join('; ')||'Complete as referências de FM e FF antes de imprimir.';editor.querySelector('#pend6').scrollIntoView();return;}
+        if(fol6.falhas.length||editor.querySelector('#pend6 [data-pendente8]')){msg.textContent=fol6.falhas.join('; ')||'Consulte e confirme as folgas pendentes antes de imprimir.';editor.querySelector('#pend6').scrollIntoView();return;}
         const folha7=quadro7();
         if(folha7.avisos.length){msg.textContent=folha7.avisos.join(' ');msg.scrollIntoView();return;}
         const qv=quadroVtr();
@@ -17386,7 +17479,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const indisponivel=EP_RESENHA_AUTO_AUSENTES.pel===pelEdicao&&EP_RESENHA_AUTO_AUSENTES.data===document.getElementById('resenhaDataEscala')?.value&&EP_RESENHA_AUTO_AUSENTES.re.has(epChaveReGestorFt(pm.re));
           return elegivel&&pelValido&&pm.ativo!==false&&epStatusSelecionavelPorDataResenhaFt(pm)&&!indisponivel;
         });
-        return '<option value="">Selecione</option>'+listaEdicao.map(pm=>`<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`).join('');
+        return '<option value="">Selecione</option>'+listaEdicao.sort(ordenarConsultaEfetivoHierarquiaReal).map(pm=>`<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`).join('');
       }
       const st=EP_RESENHA_GESTOR_DISP;
       const pel=epChavePelResenhaFt(document.getElementById('resenhaPelotao')?.value||st.pel||'');
@@ -17406,7 +17499,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const elegivel=tipo==='FT'?['TATICO','ROCAM','DUQUE','ESTAGIARIO'].includes(mod):tipo==='ROCAM'?['ROCAM','DUQUE','ESTAGIARIO'].includes(mod):true;
         return elegivel&&pm.ativo!==false&&epStatusSelecionavelPorDataResenhaFt(pm)&&permitted.includes(epChavePelResenhaFt(pm.pelotao))&&!st.ausentes.has(epChaveReGestorFt(pm.re));
       });
-      return '<option value="">'+(lista.length?'Selecione':'Nenhum policial disponível')+'</option>' + lista.map(function(pm) {
+      return '<option value="">'+(lista.length?'Selecione':'Nenhum policial disponível')+'</option>' + lista.sort(ordenarConsultaEfetivoHierarquiaReal).map(function(pm) {
         return `<option value="${escaparAttr(pm.re)}">${escapar(pm.rotulo)}</option>`;
       }).join('');
     }
@@ -18068,6 +18161,18 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
     function validarResenhaEscala() {
       const erros = [];
+      document.querySelectorAll('#formResenhaEscala [data-tipo="FT"],#formResenhaEscala [data-tipo="ROCAM"]').forEach(box=>{
+        const n=box.dataset.numero;
+        for(const pm of box.querySelectorAll('.pm-select')){
+          if(!pm.value)continue;
+          const ft=box.dataset.tipo==='FT',aux=pm.name.endsWith('_auxiliar');
+          const v=box.querySelector(ft?'.vtr-select':aux?'[name$="_moto_auxiliar"]':'[name$="_moto_encarregado"]');
+          if(!v?.value.trim()){
+            erros.push(ft?'Equipe FT '+n+': selecione o prefixo da viatura.':'ROCAM '+n+': selecione o prefixo da moto do '+(aux?'auxiliar':'encarregado')+'.');
+            if(ft)break;
+          }
+        }
+      });
 
       document.querySelectorAll('#folgasDispensasWrap [data-tipo="FOLGA_DISPENSA"]').forEach(function(box, idx) {
         const numero = idx + 1;
@@ -19492,6 +19597,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
     function ordenarConsultaEfetivoHierarquiaReal(a, b) {
+      const ficha=p=>p.postoGrad?p:{...p,postoGrad:p.posto_grad||p.posto||p.graduacao||p.grad||'',nomeGuerra:p.nome_guerra||p.nome||'',pesoHierarquico:p.peso_hierarquico};
+      a=ficha(a);b=ficha(b);
       const phA = pesoHierarquiaConsultaCliente(a);
       const phB = pesoHierarquiaConsultaCliente(b);
 
@@ -22059,13 +22166,14 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       audInicio151(e);
     },true);
     function audOperacao151(nome,p,rpc){
+      if(nome==='folga_escala_r8')nome=({consultar:'consultar',confirmar:'registrar',cancelar:'cancelar'}[p.operacao]||'consultar')+'_folga_'+p.tipo;
       const g=audGesto151;
       if(!g||!g.u||g.u!==APP.usuario||p?.p_preflight===true)return null;
       const n=String(nome||'').toLowerCase(),a=String(rpc&&p?.p_acao||n).toLowerCase();
       if(!/^[a-z0-9_]+$/.test(a)||!/^\w+$/.test(n))return null;
       if(/^(login|ping|auditoria_emitir_ticket|ocorrencias_paf_status|sincronizar_|dados|listar|verificar|consultar_fotos|registrar_presenca_automatica)/.test(a))return null;
       const voluntaria=/(^|_)(salvar|registrar|incluir|inserir|adicionar|atualizar|alterar|cancelar|excluir|remover|enviar|aprovar|recusar|negar|autorizar|liberar|anular|assinar|abrir|arquivar|fechar|encerrar|reabrir|baixar|gerar|imprimir|exportar|publicar|editar|inativar|solicitar|transferir|corrigir|justificar|iniciar|vistoriar|inscrever|antecipar|decidir|conceder|devolver|gozo|pedir|responder|importar|retificar|reverter|validar|confirmar|configurar|analisar|marcar|ciencia|deferir|indeferir|cadastrar|criar|desfazer|ajustar|gravar|assumir|aprovar|resetar|sobrestar|reativar|prorrogar|converter|finalizar)(_|$)/.test(a);
-      const consulta=/^(consultar_material_p4|auditoria_sistema_consultar|ocorrencias_detalhe|historico_viatura|historico_escalas_adm|dia)$/.test(a);
+      const consulta=/^(consultar_folga_fm|consultar_folga_ff|consultar_material_p4|auditoria_sistema_consultar|ocorrencias_detalhe|historico_viatura|historico_escalas_adm|dia)$/.test(a);
       if(!voluntaria&&!consulta&&!['ft_quadro_status_imediato_v1','auditar_frequencia','auditar_controle_folgas'].includes(a))return null;
       g.operacao=true;
       const acao=(rpc&&a!==n?n+' · ':'')+a;
