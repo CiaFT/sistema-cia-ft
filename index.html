@@ -14149,6 +14149,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           return {tipo,nome,ini:dataLic(ini),fim:dataLic(fim),obs:obs.join(' | ')};
         });
       }
+      function ordenarLic(){
+        const ordem=r=>{const p=achar6(r.nome);return p?police.indexOf(p):Infinity;};
+        const inicio=r=>/^\d{4}-\d{2}-\d{2}$/.test(r.ini||'')?r.ini:'9999-99-99';
+        formData.licR4.sort((a,b)=>inicio(a).localeCompare(inicio(b))||(ordem(a)-ordem(b)||0));
+      }
       function sincronizarLic(){
         formData.afastamentos=formData.licR4.map(r=>[r.tipo,r.nome,labelDate(r.ini),labelDate(r.fim),...(r.obs?[r.obs]:[])].join(' | ')).join('\n');
       }
@@ -14195,6 +14200,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           out.classList.toggle('erro',!!msgLic);
         };
         function desenhar(){
+          ordenarLic();
           body.innerHTML=rows.map((r,i)=>`<tr data-i="${i}">${['tipo','nome','ini','fim'].map((k,j)=>{
             const data=j>1,invalid=data&&r[k]&&!/^\d{4}-\d\d-\d\d$/.test(r[k]);
             return `<td><input data-lic="${k}" ${r.feriasAuto10?'readonly':''} aria-label="${['Tipo','Policial','Início','Término'][j]} ${i+1}" type="${data?'date':'text'}" ${j===1?'list="efetivoLic" placeholder="Pesquisar ou digitar"':''} value="${esc(r[k])}">${invalid?'<small>Original: '+esc(r[k])+'</small>':''}${j===0&&r.obs?'<small>'+esc(r.obs)+'</small>':''}</td>`;
@@ -14204,14 +14210,17 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         body.oninput=body.onchange=e=>{
           const t=e.target,k=t.dataset.lic;if(!k)return;
           rows[t.closest('tr').dataset.i][k]=t.value;atualizar();
-          if(k==='nome'&&e.type==='change')atualizarDemais();
+          if(e.type==='change'&&(k==='ini'||k==='nome')){
+            desenhar();
+            if(k==='nome')atualizarDemais();
+          }
         };
         body.onclick=e=>{
           if(!e.target.matches('[data-del]'))return;
           rows.splice(Number(e.target.closest('tr').dataset.i),1);desenhar();atualizarDemais();
         };
         root.querySelector('#addLic').onclick=()=>{
-          rows.push({tipo:'',nome:'',ini:'',fim:''});desenhar();body.querySelector('tr:last-child input').focus();
+          const novo={tipo:'',nome:'',ini:'',fim:''};rows.push(novo);desenhar();body.querySelector('tr[data-i="'+rows.indexOf(novo)+'"] input').focus();
         };
         desenhar();
       }
