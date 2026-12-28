@@ -14077,7 +14077,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       let vigentes10=new Map(),erro10='';
       const feriasTipo10=t=>/^(FERIAS|FER)( |$)/.test(norm5(t));
       async function consultar10(d){
-        const dia=d.data,ano=Number(dia.slice(0,4)),fonte=ano<2027?'Consulta Efetivo':'PAF';
+        const dia=d.data,ano=Number(dia.slice(0,4)),fonte=ano<2027?'Cadastro Geral e Controle de Folgas':'PAF';
         if(!Array.isArray(d.ferias10))throw Error('Atualize a API para a R10 antes de carregar a escala.');
         if(ano<2027)return {fonte,lista:d.ferias10};
         try{
@@ -14886,6 +14886,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
         }
         if(erro10)avisos.push(erro10);
+        for(const aviso of asArray(sourceData?.avisos13))avisos.push(aviso);
         for(const a of asArray(f.alertas))if(/^Fonte não consultada:/.test(a)&&!a.includes(erro10||'§')&&!a.includes('Quadro de Efetivo'))avisos.push(a);
         if(pendencias?.length)avisos.push('Dados incompletos: '+pendencias.join(', ')+'. Recarregue a escala.');
         if(avisoLic()&&!erro10)avisos.push(avisoLic());
@@ -19802,7 +19803,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
               if (afastamento && !cursoFora && !['TRANSFERIDO','DESLIGADO','INATIVO'].includes(normalizarTexto(pm.status||''))) {
                 pm.statusOperacionalAtual = afastamento.tipo;
                 pm.rotuloAfastamentoAtual = afastamento.rotulo || afastamento.tipo;
-              } else if(ftFeriasCadastroAtiva147(pm,hojeISO)) {
+              } else if(pm.feriasHoje13===undefined && ftFeriasCadastroAtiva147(pm,hojeISO)) {
                 pm.statusOperacionalAtual='Férias';pm.rotuloAfastamentoAtual='Férias (Cadastro Geral — período vigente)';
               } else if(/^FERIAS?$/.test(normalizarTexto(pm.status||'').replace(/[^A-Z]/g,''))&&[pm.ferias30,pm.ferias15a,pm.ferias15b].some(Boolean)) {
                 pm.statusOperacionalAtual='APTO';pm.rotuloAfastamentoAtual='';
@@ -19817,6 +19818,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             // A consulta cadastral permanece acessível, mas não apresenta APTO como
             // confirmação de disponibilidade quando a fonte SQL não respondeu.
             dados.afastamentosConsultaErro = String(erroStatus && erroStatus.message || erroStatus || '');
+          }
+          for(const pm of dados.efetivo||[]){
+            const periodo=pm.feriasHoje13;
+            if(!periodo)continue;
+            const br=d=>d.split('-').reverse().join('/');
+            const outro=pm.statusOperacionalAtual;
+            pm.statusOperacionalAtual='Férias';
+            pm.rotuloAfastamentoAtual=periodo.fonte+': '+br(periodo.ini)+' a '+br(periodo.fim)
+              +(outro&&!['APTO','FERIAS','FER'].includes(normalizarTexto(outro))?' · Conferir também: '+outro:'');
           }
           APP.dadosConsultaEfetivo = dados;
           return APP.dadosConsultaEfetivo;
@@ -19918,7 +19928,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const modalidade = normalizarTexto(document.getElementById('consultaModalidade')?.value || '');
 
       const filtrados = lista.filter(function(pm) {
-        const texto = normalizarTexto([pm.re, pm.postoGrad, pm.nomeGuerra, pm.nomeCompleto, pm.pelotao, pm.modalidade, pm.funcao, pm.statusOperacionalAtual, pm.status].join(' '));
+        const texto = normalizarTexto([pm.re, pm.postoGrad, pm.nomeGuerra, pm.nomeCompleto, pm.pelotao, pm.modalidade, pm.funcao, pm.statusOperacionalAtual || pm.status].join(' '));
         if (termo && !texto.includes(termo)) return false;
         if (pel && normalizarTexto(pm.pelotao) !== pel) return false;
         if (modalidade && normalizarTexto(pm.modalidade) !== modalidade) return false;
