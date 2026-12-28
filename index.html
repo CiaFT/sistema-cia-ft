@@ -14281,7 +14281,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             const [nome,cargo]=linhasAss5(c);
             sel.nextElementSibling.innerHTML=esc(nome||(selecionado5(c)?'Nome completo ausente no cadastro':'Nome em branco no PDF'))+'<br><strong>'+esc(cargo)+'</strong>';
           };
-          sel.onchange=()=>{formData.responsaveis5[c.key]=sel.value;sincronizar5();mostrar();};
+          sel.onchange=()=>{sel.nextElementSibling.style.color="";if(msg.textContent.startsWith("Selecione o Elaborador"))msg.textContent="";formData.responsaveis5[c.key]=sel.value;sincronizar5();mostrar();};
           mostrar();
         });
       }
@@ -14690,18 +14690,25 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           partes.push(`<text x="1338" y="2038.3" font-size="17" ${fit}>${esc(formData.conferencia)}</text>`);
         }
         for(const [g,x,x2,y,n] of [['oficiais',470,824,662,4],['sargentos',470,824,777,21],['cabos',824,1163,662,26],['soldados',1163,1513,662,26]])bloco(circ6[g],x,x2,y,n,linhas6(formData['folgas_'+g]));
-        for(const [k,y] of [['Tatico',1538],['Rocam',1676]]){
-          const campo='alteracoes'+k,linhas=[];
-          ctx.font='14px Arial';
-          for(const linha of [...linhas6(formData[campo]),...linhas6(formData[campo+'Info'])]){
-            let atual='';
-            for(const palavra of linha.split(/\s+/)){
-              if(atual&&ctx.measureText(atual+' '+palavra).width>1356){linhas.push(atual);atual='';}
-              atual=atual?atual+' '+palavra:palavra;
+        for(const [k,y,titulo] of [['Tatico',1538,'FT'],['Rocam',1676,'ROCAM'],['Adm',1814,'Administração']]){
+          const campo='alteracoes'+k;
+          const originais=[...linhas6(formData[campo]),...linhas6(formData[campo+'Info'])];
+          let linhas=[],tam=14;
+          for(;tam>=12;tam-=0.5){
+            ctx.font=tam+'px Arial';
+            linhas=[];
+            for(const linha of originais){
+              let atual='';
+              for(const palavra of linha.trim().split(/\s+/)){
+                if(atual&&ctx.measureText(atual+' '+palavra).width>1350){linhas.push(atual);atual='';}
+                atual=atual?atual+' '+palavra:palavra;
+              }
+              linhas.push(atual);
             }
-            linhas.push(atual);
+            if(linhas.length<=5&&linhas.every(v=>ctx.measureText(v).width<=1350))break;
           }
-          bloco('Alterações '+k,139,1513,y,5,linhas);
+          if(tam<12){falhas.push('Alterações '+titulo+': reduza o texto para caber nas cinco linhas da matriz.');continue;}
+          linhas.forEach((v,i)=>partes.push(`<text x="147" text-anchor="start" y="${y+11.5+tam*.34+23*i}" font-size="${tam}">${esc(v)}</text>`));
         }
         return {falhas,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" text-anchor="middle" fill="#111">${partes.join('')}</g></svg>`};
       }
@@ -14811,7 +14818,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       async function load(){alerta11.hidden=true;msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
         const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
         const [periodos10,q9,afast,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
-        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`Dados carregados para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
+        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
       }catch(e){msg.textContent=e.message||String(e);}finally{dataEl.disabled=false;btnLoad.disabled=false;}}
       let cia9=null;
       const postos9=[['cap','Cap PM'],['ten','Ten PM'],['sub_sgt','Subten / Sgt PM'],['cb_sd','Cb / Sd PM']];
@@ -14987,6 +14994,13 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
       function print(){
+        if(formData&&!selecionado5(cargos5[0])){
+          const campo=editor.querySelector('[data-cargo="elab"]');
+          msg.textContent='Selecione o Elaborador em Assinaturas antes de gerar o PDF.';
+          campo.nextElementSibling.textContent=msg.textContent;
+          campo.nextElementSibling.style.color='#ad1325';
+          campo.scrollIntoView({block:'center'});campo.focus();return;
+        }
         if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>formData[el.dataset.field]=el.value);
         if(avisoLic()){msg.textContent=avisoLic();editor.querySelector('#licR4').scrollIntoView();return;}
         const fol6=pdf6();
@@ -15008,10 +15022,23 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
         const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1837*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
-        const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}${box(69,896,687,75,lines('alteracoesAdm'))}</div>`;
+        const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
         win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.1 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
-      btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>formData[el.dataset.field]=el.value);btnSave.disabled=true;msg.textContent='Salvando rascunho…';try{const r=await chamarApi('salvar_rascunho_elaboracao_escala',{data:dataEl.value,rascunho:JSON.stringify({form:formData})},{semCache:true});if(!r?.ok)throw new Error(r?.erro||'Falha ao salvar.');msg.textContent='Rascunho salvo no App Cia FT.';}catch(e){msg.textContent=e.message||String(e);}finally{btnSave.disabled=false;}};
+      btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>formData[el.dataset.field]=el.value);
+        editor.inert=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
+        msg.textContent='Salvando rascunho…';
+        try{
+          const r=await chamarApi('salvar_rascunho_elaboracao_escala',{
+            data:formData.data,revisao14:sourceData.rascunho?.revisao||'',
+            rascunho:JSON.stringify({form:formData})
+          },{semCache:true});
+          if(!r?.ok||!r.dados?.revisao||r.dados.data!==formData.data)throw new Error(r?.erro||'Não foi possível confirmar a gravação.');
+          sourceData.rascunho={revisao:r.dados.revisao};
+          msg.textContent='Rascunho salvo para '+labelDate(formData.data)+'.';
+        }catch(e){msg.textContent=e.message||String(e);}
+        finally{editor.inert=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=false;}
+      };
       let frame9;
       function agenda9(){cancelAnimationFrame(frame9);frame9=requestAnimationFrame(()=>{if(formData&&editor.querySelector('#resumo9'))resumo9();});}
       editor.addEventListener('change',agenda9);
