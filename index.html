@@ -13767,7 +13767,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       function parseOperationalTeams(text, modalidade, horarioPadrao){
         const rows=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),out=[];let cur=null;
-        rows.forEach(line=>{const h=line.match(/^(.*?)\s*[—-]\s*(?:EQUIPE\s*\d+\s*[—-]\s*)?(.*)$/i);const header=/POLICIAMENTO|RONDA\s+DE\s+APOIO|EQUIPE\s+FT|ROCAM/i.test(line)&&!/[|]/.test(line);if(h&&header){cur={modalidade:modalidade==='ROCAM'?'ROCAM':(/RONDA DE APOIO/i.test(h[1])?'Ronda de Apoio':'Força Tática'),viaturas:(h[2]||'').trim(),horario:horarioPadrao||'Das 00h00 às 00h00',membros:[]};out.push(cur);return;}const sep=line.indexOf('|');if(cur&&sep>0)cur.membros.push({funcao:line.slice(0,sep).trim(),policial:line.slice(sep+1).trim()});});return out;
+        rows.forEach(line=>{const h=line.match(/^(.*?)\s*[—-]\s*(?:EQUIPE\s*\d+\s*[—-]\s*)?(.*)$/i);const header=/POLICIAMENTO|FOR[CÇ]A\s+T[AÁ]TICA|RONDA\s+DE\s+APOIO|EQUIPE\s+FT|ROCAM/i.test(line)&&!/[|]/.test(line);if(h&&header){cur={modalidade:modalidade==='ROCAM'?'ROCAM':(/RONDA DE APOIO/i.test(h[1])?'Ronda de Apoio':'Força Tática'),viaturas:(h[2]||'').trim(),horario:horarioPadrao||'Das 00h00 às 00h00',membros:[]};out.push(cur);return;}const sep=line.indexOf('|');if(cur&&sep>0)cur.membros.push({funcao:line.slice(0,sep).trim(),policial:line.slice(sep+1).trim()});});return out;
       }
       function operationalPoliceOptions(selected){
         return '<option value="">Selecione o policial</option>'+police.map(p=>`<option value="${esc(p.re)}" ${String(p.re)===String(selected||'')?'selected':''}>${esc(fullName(p))}</option>`).join('');
@@ -13925,7 +13925,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             if(anterior.grupo!==grupo)anterior.grupo='out';
             vAvisos.push(prefixo+': prefixo repetido no cadastro, contado uma vez.');continue;
           }
-          const item={prefixo,id,grupo,st,mod,base:[st,mod,roda].join('|')};
+          const item={prefixo,id,grupo,st,mod,roda:roda||ver,base:[st,mod,roda].join('|')};
           vistos.set(id,item);vLinhas.push(item);
         }
         vLinhas.sort((a,b)=>a.prefixo.localeCompare(b.prefixo,'pt-BR',{numeric:true}));
@@ -13940,7 +13940,38 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       function quadroVtr(){
         const g=Object.fromEntries(Object.keys(vGrupos).map(k=>[k,[]])),aj=formData.ajustesVtrR2;
-        for(const v of vLinhas)g[aj[v.id]?.grupo||v.grupo].push(v.prefixo);
+
+        const alocados=new Map(),resultado=new Map(),problemas=[],repetidos=new Set();
+        const cadastro=new Map(vLinhas.map(v=>[v.id,v]));
+        for(const [campo,mod,rodas] of [['tatico','FT','4'],['rocam','ROCAM','2']]){
+          const equipes=parseOperationalTeams(formData[campo],mod,'');
+          for(const equipe of equipes){
+            const valores=mod==='FT'?[equipe.viaturas]:String(equipe.viaturas||'').split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);
+            for(const raw of valores){
+              const id=normalizarTexto(prefixoOperacionalEscala(raw)).replace(/[^A-Z0-9]/g,'');
+              if(!id||['SEMVIATURA','SEMVTR','NAOINFORMADO'].includes(id))continue;
+              const v=cadastro.get(id);
+              if(!v){problemas.push(mod+': prefixo não localizado no cadastro ativo ('+raw+').');continue;}
+              if(v.roda&&v.roda!==rodas){problemas.push(v.prefixo+': modalidade incompatível com a equipe '+mod+'.');continue;}
+              if(alocados.has(id)){repetidos.add(v.prefixo);continue;}
+              alocados.set(id,rodas);
+            }
+          }
+        }
+        for(const v of vLinhas){
+          const uso=alocados.get(v.id),base=aj[v.id]?.grupo||v.grupo;
+          const disponivel=/^(op|res)[24]$/.test(base);
+          let destino=base;
+          if(disponivel){
+            const roda=v.roda||base.slice(-1);
+            if(uso&&uso!==roda)problemas.push(v.prefixo+': confira a classificação da viatura.');
+            destino=(uso===roda?'op':'res')+roda;
+          }else if(uso)problemas.push(v.prefixo+': empenhada, mas consta como '+vGrupos[base]+'. Confira a equipe ou ajuste a situação.');
+          resultado.set(v.id,destino);
+          g[destino].push(v.prefixo);
+        }
+        const avisosEquipe=[...problemas,...Array.from(repetidos,x=>x+': prefixo repetido nas equipes, contado uma vez.')];
+
         const totais=[g.op4.length,g.op2.length,g.res4.length,g.res2.length,g.bx.length+g.pb.length,vLinhas.length];
         const xs=[139,272,403,537,672,824,960,1096,1231,1377,1513],itens=[],excesso=[];
         function celula(x,f,y,valor){
@@ -13958,22 +13989,54 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         [[272,338],[470,537],[672,740],[892,960],[1096,1164],[1377,1513]].forEach(([a,b],i)=>celula(a,b,2045,totais[i]));
         const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="138 1837 1376 232" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" role="img" aria-label="Quadro de viaturas: ${totais[5]} no total">${itens.join('')}</svg>`;
-        return {svg,excesso,g,totais};
+        return {svg,excesso,g,totais,resultado,avisosEquipe,problemas};
       }
       function blocoVtr(){
-        const {svg,excesso,g,totais}=quadroVtr(),aj=formData.ajustesVtrR2;
-        const avisos=[...vAvisos];
+        const {svg,excesso,g,totais,resultado,avisosEquipe}=quadroVtr(),aj=formData.ajustesVtrR2;
+        const avisos=[...vAvisos,...avisosEquipe];
         if(excesso.length)avisos.push('Fora do espaço da matriz: '+excesso.join(', ')+'. Confira antes de imprimir.');
         for(const k of ['bx','sind','out'])if(g[k].length)avisos.push(vGrupos[k]+': '+g[k].join(', ')+'.');
-        const rows=vLinhas.map(v=>`<label><span><b>${esc(v.prefixo)}</b> · ${esc(v.mod)} · ${esc(v.st||'Sem situação')}</span><select data-ajv="${v.id}" aria-label="Situação de ${esc(v.prefixo)}"><option value="">Cadastro: ${vGrupos[v.grupo]}</option>${Object.entries(vGrupos).map(([k,t])=>`<option value="${k}" ${aj[v.id]?.grupo===k?'selected':''}>${t}</option>`).join('')}</select></label>`).join('');
+        const fila=v=>{
+          const atual=aj[v.id]?.grupo||'',situacao=resultado.get(v.id);
+          const opcoes=Object.entries(vGrupos).filter(([k])=>k===atual||(!k.startsWith('op')&&(!v.roda||!/[24]$/.test(k)||k.endsWith(v.roda))));
+          return `<label class="v3-item"><span><b>${esc(v.prefixo)}</b> · ${esc(v.st||'Sem situação')}</span>
+            <span class="v3-destino">${esc(vGrupos[situacao])}${atual?' · Ajuste manual':''}</span>
+            <select data-ajv="${v.id}" aria-label="Situação de ${esc(v.prefixo)}"><option value="">Automático</option>${opcoes.map(([k,n])=>`<option value="${k}" ${atual===k?'selected':''}>${/^(res|op)/.test(k)?'Disponível • '+k.slice(-1)+' rodas'+(k.startsWith('op')?' (anterior)':''):n}</option>`).join('')}</select></label>`;
+        };
+        const coluna=(roda,titulo)=>{
+          const lista=vLinhas.filter(v=>v.roda===roda);
+          if(!roda&&!lista.length)return '';
+          return `<section class="v3-lado"><h3>${titulo} · ${lista.length}</h3>${lista.map(fila).join('')||'<p>Sem viaturas.</p>'}</section>`;
+        };
+        const rows=coluna('4','4 rodas — Força Tática')+coluna('2','2 rodas — ROCAM')+coluna('','Classificação pendente');
         return `<div style="overflow-x:auto"><div style="position:relative;min-width:790px;aspect-ratio:1376/232;overflow:hidden;background:white"><img alt="" src="escala-base-p1.png" style="position:absolute;max-width:none;width:${1654/1376*100}%;height:${2339/232*100}%;left:${-138/1376*100}%;top:${-1837/232*100}%">${svg}</div></div>
           <div class="elab-note" style="margin:10px 0" aria-live="polite">${avisos.map(esc).join('<br>')}${Object.keys(aj).length?'<br>Ajustes manuais nesta escala: '+Object.keys(aj).length:''}</div>
           <details class="vtr-revisao"><summary style="cursor:pointer;font-weight:700">Conferir prefixos e ajustar esta escala</summary>
           <p class="elab-note">VTR baixada inclui Baixada, Baixada Pel e Projeto Básico. Total VTR inclui todos os prefixos não inativados. Alterações aqui valem só para este rascunho.</p>
-          <div class="elab-grid">${rows}</div>${formData.viaturas?'<details><summary>Texto anterior do rascunho (referência)</summary><pre style="white-space:pre-wrap">'+esc(formData.viaturas)+'</pre></details>':''}</details>`;
+          <style>
+          #vtrEscalaR2 .v3-pares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+          #vtrEscalaR2 .v3-lado{border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;background:#fff;color:#17202a}
+          #vtrEscalaR2 .v3-lado h3{font-size:14px;background:#edf1f5;padding:13px;margin:0;color:#17202a}
+          #vtrEscalaR2 .v3-item{display:grid;grid-template-columns:minmax(0,1fr) 44%;align-items:center;gap:5px 10px;border-top:1px solid #dde3e9;padding:12px;font:12px system-ui;overflow-wrap:anywhere}
+          #vtrEscalaR2 .v3-item b{font-size:14px;color:#17202a}
+          #vtrEscalaR2 .v3-item>span:first-child{color:#435268}
+          #vtrEscalaR2 .elab-note:empty{display:none}
+          #vtrEscalaR2 .v3-destino{grid-column:1;font-weight:600;color:#415c72}
+          #vtrEscalaR2 .v3-item select{grid-area:1/2/3/3;min-width:0;width:100%;color:#17202a;background:white;border:1px solid #bbc6cf;border-radius:8px;padding:8px 4px;font:13px system-ui}
+          @media(max-width:780px){#vtrEscalaR2 .v3-pares{grid-template-columns:minmax(0,1fr)}}
+          </style><p class="elab-note">Disponíveis sem equipe entram na reserva. Para mudar o empenho, edite o prefixo na equipe.</p><div class="v3-pares">${rows}</div>${formData.viaturas?'<details><summary>Texto anterior do rascunho (referência)</summary><pre style="white-space:pre-wrap">'+esc(formData.viaturas)+'</pre></details>':''}</details>`;
       }
       function ligarQuadroVtr(){
         const painel=editor.querySelector('#vtrEscalaR2');
+        const atualizar=()=>{
+          const aberto=painel.querySelector('details')?.open;
+          painel.innerHTML=blocoVtr();
+          if(aberto)painel.querySelector('details').open=true;
+        };
+        for(const campo of editor.querySelectorAll('[data-op-vtr],[data-op-vtr0],[data-op-vtr1]')){
+          campo.addEventListener('input',atualizar);
+          campo.addEventListener('change',atualizar);
+        }
         painel.onchange=e=>{
           const id=e.target.dataset.ajv,v=vLinhas.find(x=>x.id===id);
           if(!v)return;
@@ -14080,6 +14143,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function print(){
         if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>formData[el.dataset.field]=el.value);
         const qv=quadroVtr();
+        if(qv.problemas.length){msg.textContent=qv.problemas.join(' ');editor.querySelector('#vtrEscalaR2').scrollIntoView();return;}
         if(qv.excesso.length||!vLinhas.length){msg.textContent='Confira o Quadro de Viaturas: '+(qv.excesso.join(', ')||'cadastro vazio');editor.querySelector('#vtrEscalaR2').scrollIntoView();return;}
         const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
