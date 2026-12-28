@@ -14126,6 +14126,72 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }).join('')).join('');
         return `<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#111">${html}</g></svg>`;
       }
+      let cargos5=[];
+      const norm5=s=>normalizarTexto(String(s||'')).replace(/[^A-Z0-9]+/g,' ').trim();
+      const nome5=p=>[p.postoGrad,p.nomeCompleto||p.nomeGuerra||p.re].filter(Boolean).join(' ');
+      function iniciar5(saved){
+        const ativos=police.filter(p=>chaveRE(p.re)&&!/^INATIV[OA]$/.test(norm5(p.status)));
+        const func=p=>norm5(p.funcao);
+        const aux=ativos.find(p=>chaveRE(p.re)===chaveRE(APP.usuario.re)&&func(p)==='AUX ADM');
+        cargos5=[
+          {key:'elab',titulo:'Elaborador',lista:ativos.filter(p=>p===aux||/^(CB|SD|CABO|SOLDADO)\b/.test(norm5(p.postoGrad))),auto:aux},
+          {key:'enc',titulo:'Enc. da Administração',lista:ativos.filter(p=>func(p)==='ENC ADM')},
+          {key:'cmt',titulo:'Comandante',lista:ativos.filter(p=>func(p)==='CMT CIA FT')}
+        ];
+        const ant=saved.responsaveis5,original=saved.assinaturas||'';
+        if(!ant&&original)formData.assinaturasAnteriores5=original;
+        formData.responsaveis5={};
+        cargos5.forEach((c,i)=>{
+          const lista=c.lista;
+          const linha=String(original).split('\n')[i]||'';
+          const antigos=lista.filter(p=>[nome5(p),assinaturaNome(p),fullName(p)].some(v=>norm5(v)===norm5(linha.replace(/^[^:]*:/,''))));
+          const anterior=ant?lista.find(p=>chaveRE(p.re)===ant[c.key]):antigos.length===1?antigos[0]:null;
+          const auto=i===0?c.auto:lista.length===1?lista[0]:null;
+          const escolhido=ant&&ant[c.key]===''?null:anterior||auto;
+          formData.responsaveis5[c.key]=escolhido?chaveRE(escolhido.re):'';
+        });
+        sincronizar5();
+      }
+      const selecionado5=c=>c.lista.find(p=>chaveRE(p.re)===formData.responsaveis5[c.key]);
+      function sincronizar5(){
+        formData.assinaturas=cargos5.map(c=>c.titulo+': '+(selecionado5(c)?nome5(selecionado5(c)):'____________________')).join('\n');
+      }
+      function painel5(){
+        return `<style>
+        #ass5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        #ass5 label{display:flex;flex-direction:column;align-items:stretch;gap:11px;background:linear-gradient(135deg,#eef2f6,#fff);padding:15px;border:1px solid #ccd5df;border-radius:12px;color:#172636;font:bold 14px system-ui;text-align:left;min-width:0}
+        #ass5 select{color:#172636;font:13px system-ui;background:white;width:100%;min-width:0;border:1px solid #bac7d3;border-radius:7px;padding:9px 5px}
+        #ass5 output{font:13px/1.4 system-ui;color:#374e65;overflow-wrap:anywhere}
+        @media(max-width:780px){#ass5{grid-template-columns:1fr}}
+        </style><div id="ass5">${cargos5.map(c=>`<label>${c.titulo}
+          <select aria-label="${c.titulo}" data-cargo="${c.key}" ${c.lista.length?'':'disabled'}><option value="">${c.lista.length?'Selecione o policial':'Sem policial cadastrado'}</option>
+          ${c.lista.map(p=>`<option value="${chaveRE(p.re)}" ${p===selecionado5(c)?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select><output></output></label>`).join('')}</div>
+          ${formData.assinaturasAnteriores5?`<details style="margin-top:12px"><summary>Texto do rascunho anterior para conferência</summary><div style="white-space:pre-wrap">${esc(formData.assinaturasAnteriores5)}</div></details>`:''}`;
+      }
+      const linhasAss5=c=>{
+        const p=selecionado5(c);
+        return [p?String(p.nomeCompleto||'').trim():'',[p?.postoGrad,c.titulo].filter(Boolean).join(' - ')];
+      };
+      function ligar5(){
+        cargos5.forEach(c=>{
+          const sel=editor.querySelector('[data-cargo="'+c.key+'"]');
+          const mostrar=()=>{
+            const [nome,cargo]=linhasAss5(c);
+            sel.nextElementSibling.innerHTML=esc(nome||(selecionado5(c)?'Nome completo ausente no cadastro':'Nome em branco no PDF'))+'<br><strong>'+esc(cargo)+'</strong>';
+          };
+          sel.onchange=()=>{formData.responsaveis5[c.key]=sel.value;sincronizar5();mostrar();};
+          mostrar();
+        });
+      }
+      function pdf5(){
+        const xs=[139,537,1028,1513],ctx=document.createElement('canvas').getContext('2d');
+        ctx.font='17px Arial';
+        return `<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#111">${cargos5.map((c,i)=>{
+          const [nome,cargo]=linhasAss5(c),w=xs[i+1]-xs[i]-16,x=(xs[i+1]+xs[i])/2;
+          const fit=ctx.measureText(nome).width>w?'textLength="'+w+'" lengthAdjust="spacingAndGlyphs"':'';
+          return `<text x="${x}" y="2154" ${fit}>${esc(nome)}</text><text x="${x}" y="2177" font-weight="bold">${esc(cargo)}</text>`;
+        }).join('')}</g></svg>`;
+      }
       function renderEditor(){
         if(!formData)return;
         const options=police.map(p=>`<option value="${esc(p.re)}">${esc(fullName(p))}</option>`).join('');
@@ -14147,10 +14213,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         ${section('Serviço operacional',renderOperationalService()+montarDemais())}
         ${section('Depoimentos',`<div class="elab-note">A seleção aceita qualquer policial do efetivo, escalado ou não. O lançamento não compõe efetivo nem conta como empenho em equipe.</div><div class="elab-tools" style="margin-top:10px"><label>Policial<select id="depoPol"><option value="">Selecione</option>${options}</select></label><label>Modalidade<select id="depoTipo"><option value="PRESENCIAL">Presencial</option><option value="VIRTUAL">Virtual</option></select></label><label id="depoLocalWrap">Local<input id="depoLocal" placeholder="Local do depoimento"></label><label>Horário<input id="depoHora" type="time"></label></div><button type="button" class="btn-page" id="depoAdd" style="margin-top:10px">ADICIONAR DEPOIMENTO</button><ul class="elab-list">${deps}</ul>`)}
         <section class="modal-card" aria-label="Quadro de viaturas" id="vtrEscalaR2" style="margin-top:12px">${blocoVtr()}</section>
+        ${section('Assinaturas',painel5())}
         ${section('Licenças e afastamentos',`<div class="elab-note">Dados do App FT. “À disposição do Batalhão” é lançado no campo próprio. “Restrições Operacionais” devem ser direcionadas manualmente pelo elaborador.</div>${painelLic()}<div class="elab-grid">${textArea('btalhao','À disposição do Batalhão — somente policiais com essa classificação',formData.btalhao,true,3)}</div>`)}
         ${section('Folgas por círculo',`<div class="elab-tools"><label>Policial<select id="folgaPol"><option value="">Selecione</option>${options}</select></label><label>Tipo<select id="folgaTipo"><option value="FF">FF — Folga flagrante</option><option value="FM">FM — Folga mensal</option><option value="FC">FC — Folga compensatória</option><option value="ADM">Folga administrativa</option></select></label><label id="folgaBopmWrap">Nº BOPM<input id="folgaBopm"></label><label id="folgaNaturezaWrap">Natureza<input id="folgaNatureza"></label><label id="folgaDataWrap">Data FF<input id="folgaData" type="date"></label><label id="folgaIniWrap" style="display:none">Início referência<input id="folgaIni" type="date"></label><label id="folgaFimWrap" style="display:none">Término referência<input id="folgaFim" type="date"></label><label id="folgaJustWrap" style="display:none">Justificativa<input id="folgaJust"></label><label id="folgaSemanaWrap" style="display:none">Semana de referência<input id="folgaSemana" placeholder="23NOV26 a 27NOV26"></label></div><button type="button" class="btn-page" id="folgaAdd" style="margin-top:10px">ADICIONAR FOLGA</button><ul class="elab-list">${folgasRows}</ul><div class="elab-grid">${textArea('folgas','Folgas pré-preenchidas do app e lançamentos — editável',formData.folgas,true,8)}</div>`)}
         ${section('Cursos e estágios',`<div class="elab-grid">${textArea('cursos','Tipo/nome do curso, policial, início e término',formData.cursos,true,5)}</div><div class="elab-note">O policial é considerado empenhado até o término do curso. No dia seguinte, deve ser destinado a outro campo da escala.</div>`)}
-        ${section('Alterações',`<div class="elab-grid">${textArea('alteracoesTatico','Alterações Força Tática — FF, FM, FC e demais lançamentos',formData.alteracoesTatico,true,4)}${textArea('alteracoesTaticoInfo','Informações adicionais Força Tática (ex.: endereço de revista)',formData.alteracoesTaticoInfo,true,3)}${textArea('alteracoesRocam','Alterações ROCAM — FF, FM, FC e demais lançamentos',formData.alteracoesRocam,true,4)}${textArea('alteracoesRocamInfo','Informações adicionais ROCAM (ex.: endereço de revista)',formData.alteracoesRocamInfo,true,3)}${textArea('alteracoesAdm','Alterações Administração — folgas, ME, junção de meios e FC',formData.alteracoesAdm,true,4)}${textArea('assinaturas','Elaborador, Enc. da Administração e Comandante',formData.assinaturas,true,3)}</div>`)}
+        ${section('Alterações',`<div class="elab-grid">${textArea('alteracoesTatico','Alterações Força Tática — FF, FM, FC e demais lançamentos',formData.alteracoesTatico,true,4)}${textArea('alteracoesTaticoInfo','Informações adicionais Força Tática (ex.: endereço de revista)',formData.alteracoesTaticoInfo,true,3)}${textArea('alteracoesRocam','Alterações ROCAM — FF, FM, FC e demais lançamentos',formData.alteracoesRocam,true,4)}${textArea('alteracoesRocamInfo','Informações adicionais ROCAM (ex.: endereço de revista)',formData.alteracoesRocamInfo,true,3)}${textArea('alteracoesAdm','Alterações Administração — folgas, ME, junção de meios e FC',formData.alteracoesAdm,true,4)}</div>`)}
         ${section('Conferência',`<div class="elab-grid">${textArea('conferencia','Observações de conferência',formData.conferencia,true,3)}</div><div class="elab-note">O campo Conferência Alterações é preenchido com nome completo e graduação de quem estiver cadastrado como Cmt Cia FT.</div>`)}
         <div class="state-card" style="margin-top:12px"><strong>Fontes consultadas</strong><p>${esc((formData.fontes||[]).join(' · '))}</p>${(formData.alertas||[]).length?'<strong>Conferir</strong><ul>'+formData.alertas.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Sem alertas automáticos registrados.</p>'}</div>`;
         editor.querySelectorAll('[data-field]').forEach(el=>el.addEventListener('input',()=>{formData[el.dataset.field]=el.value;}));
@@ -14166,7 +14233,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         folgaType.onchange=updateFolgaInputs;depoType.onchange=updateDepoLocal;updateFolgaInputs();updateDepoLocal();
         const opSel=editor.querySelector('#elabOpDia'),opMod=editor.querySelector('#elabOpModalidade'),teamSel=editor.querySelector('#elabOpEquipe');
         function updateTeams(){const key=opMod.value,field=key==='ROCAM'?'rocam':'tatico',ta=editor.querySelector(`[data-field="${field}"]`),lines=String(ta?.value||'').split('\n'),opts=[];lines.forEach((line,i)=>{if(/EQUIPE\s+\S+/i.test(line))opts.push({i,line});});teamSel.innerHTML='<option value="">Selecione a equipe</option>'+opts.map(x=>`<option value="${x.i}">${esc(x.line)}</option>`).join('');}
-        atualizarEquipes=updateTeams;ligarLic();ligarDemais();ligarQuadroVtr();
+        atualizarEquipes=updateTeams;ligar5();ligarLic();ligarDemais();ligarQuadroVtr();
         opMod.onchange=updateTeams;editor.querySelectorAll('[data-field="tatico"],[data-field="rocam"]').forEach(el=>el.addEventListener('input',updateTeams));updateTeams();
         editor.querySelector('#elabOpVincular').onclick=()=>{const o=formData.operacoesDia?.[Number(opSel.value)],idx=Number(teamSel.value),field=opMod.value==='ROCAM'?'rocam':'tatico',ta=editor.querySelector(`[data-field="${field}"]`);if(!o||!Number.isFinite(idx)||!ta){msg.textContent='Selecione uma operação e uma equipe correspondente.';return;}const lines=String(ta.value||'').split('\n'),nome=o.nome||o.operacao||'Operação';if(!lines[idx-1]?.startsWith('OPERAÇÃO: '+nome))lines.splice(idx,0,`OPERAÇÃO: ${nome}`);ta.value=lines.join('\n');formData[field]=ta.value;msg.textContent='Operação vinculada à equipe selecionada.';updateTeams();};
         editor.querySelector('#folgaAdd').onclick=()=>{const p=police.find(x=>String(x.re)===editor.querySelector('#folgaPol').value);if(!p){msg.textContent='Selecione o policial da folga.';return;}const t=folgaType.value;let texto='';const id=fullName(p);if(t==='FF'){if(!editor.querySelector('#folgaBopm').value||!editor.querySelector('#folgaNatureza').value||!editor.querySelector('#folgaData').value){msg.textContent='Preencha BOPM, natureza e data da FF.';return;}texto=`FF - ${id}. Folga flagrante BOPM ${editor.querySelector('#folgaBopm').value} (${editor.querySelector('#folgaNatureza').value}) de ${dateCompact(editor.querySelector('#folgaData').value)} - Aut. Pelo Cmt. de Cia.`;}else if(t==='FM'){const a=editor.querySelector('#folgaIni').value,b=editor.querySelector('#folgaFim').value;if(!a||!b){msg.textContent='Preencha o período de referência da FM.';return;}texto=`FM - ${id}. Folga Mensal Ref. aos dias trabalhados entre ${dateCompact(a)} a ${dateCompact(b)} - Portaria do Cmt. G PM1-7/02/23 - Aut. Pelo Cmt. de Cia.`;}else if(t==='FC'){const j=editor.querySelector('#folgaJust').value.trim();if(!j){msg.textContent='Informe a justificativa da FC.';return;}texto=`FC - ${id}. Folga adequação escala - ${j} - Aut. Pelo Cmt. de Cia.`;}else{const s=editor.querySelector('#folgaSemana').value.trim();if(!s){msg.textContent='Informe a semana de referência da folga administrativa.';return;}texto=`${id}. Folga junção de meios referente a semana ${s}. Aut. Pelo Cmt. de Cia.`;}formData.folgasManuais=asArray(formData.folgasManuais);formData.folgasManuais.push({re:p.re,tipo:t,texto});formData.folgas=[formData.folgas||'',texto].filter(Boolean).join('\n');const grupo=rankClass(p);formData[`folgas_${grupo}`]=[formData[`folgas_${grupo}`]||'',id].filter(Boolean).join('\n');renderEditor();msg.textContent='Folga incluída na descrição e no campo de folgas do círculo correspondente.';};
@@ -14212,6 +14279,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         formData.depoimentos=asArray(formData.depoimentos);formData.folgasManuais=asArray(formData.folgasManuais);
         montarFrota(vi);
+        iniciar5(saved);
         if(!Array.isArray(formData.licR4))formData.licR4=lerLic(formData.afastamentos);
         iniciarDemais(data,extra,dkey,absenceItems,folgaItems);
         renderEditor();
@@ -14241,7 +14309,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         };
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
-        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${box(136,158,514,18,lines('comando'))}${box(136,207,514,77,lines('administracao'))}${box(69,298,343,20,clean(formData.horarioTatico||'Das 00h00 às 00h00'), 'font-weight:bold;text-align:center')}${box(412,298,344,20,clean(formData.horarioRocam||'Das 00h00 às 00h00'), 'font-weight:bold;text-align:center')}${teamRows(formData.tatico,136,337,276)}${teamRows(formData.rocam,480,337,276)}${box(69,620,343,87,lines('demaisEsqEsq'))}${box(412,620,344,87,lines('demaisEsqDir'))}${box(69,708,343,97,lines('osTatico'))}${box(412,708,343,97,lines('osRocam'))}${box(69,806,687,111,lines('depoimento'))}${box(69,1837*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${box(69,1048,687,40,lines('assinaturas'))}</div>`;
+        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${box(136,158,514,18,lines('comando'))}${box(136,207,514,77,lines('administracao'))}${box(69,298,343,20,clean(formData.horarioTatico||'Das 00h00 às 00h00'), 'font-weight:bold;text-align:center')}${box(412,298,344,20,clean(formData.horarioRocam||'Das 00h00 às 00h00'), 'font-weight:bold;text-align:center')}${teamRows(formData.tatico,136,337,276)}${teamRows(formData.rocam,480,337,276)}${box(69,620,343,87,lines('demaisEsqEsq'))}${box(412,620,344,87,lines('demaisEsqDir'))}${box(69,708,343,97,lines('osTatico'))}${box(412,708,343,97,lines('osRocam'))}${box(69,806,687,111,lines('depoimento'))}${box(69,1837*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${box(69,331,166,300,lines('btalhao'))}${htmlFolga()}${box(69,654,687,95,lines('cursos'))}${box(69,758,687,70,lines('alteracoesTatico')+'<br>'+lines('alteracoesTaticoInfo'))}${box(69,829,687,69,lines('alteracoesRocam')+'<br>'+lines('alteracoesRocamInfo'))}${box(69,896,687,75,lines('alteracoesAdm'))}${box(582,1035,174,50,lines('conferencia'))}</div>`;
         win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.0 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
