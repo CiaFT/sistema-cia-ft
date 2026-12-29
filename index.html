@@ -14272,6 +14272,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       function painel5(){
         return `<style>
+        .elab-cmt-provisorio{overflow-x:auto}
+        #elabEditorFt .elab-cmt-provisorio .cmt-provisorio-opcao{display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:8px;white-space:nowrap;width:auto;min-width:max-content;font:600 14px/1.4 system-ui;color:#25384c;text-align:left;cursor:pointer}
+        #elabEditorFt #cmtProvisorioAtivo{appearance:auto;width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px;margin:0!important;padding:0!important;flex:0 0 18px;cursor:pointer}
         #ass5{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
         #ass5 label{display:flex;flex-direction:column;align-items:stretch;gap:11px;background:linear-gradient(135deg,#eef2f6,#fff);padding:15px;border:1px solid #ccd5df;border-radius:12px;color:#172636;font:bold 14px system-ui;text-align:left;min-width:0}
         #ass5 select{color:#172636;font:13px system-ui;background:white;width:100%;min-width:0;border:1px solid #bac7d3;border-radius:7px;padding:9px 5px}
@@ -14281,7 +14284,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           <select aria-label="${c.titulo}" data-cargo="${c.key}" ${c.lista.length?'':'disabled'}><option value="">${c.lista.length?'Selecione o policial':'Sem policial cadastrado'}</option>
           ${c.lista.map(p=>`<option value="${chaveRE(p.re)}" ${p===selecionado5(c)?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select><output></output></label>`).join('')}</div>
           <div class="elab-cmt-provisorio" style="margin-top:12px;padding:12px;border:1px solid #cbd5df;border-radius:9px">
-            <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cmtProvisorioAtivo" ${formData.assinaturaCmtProvisoria.ativa?'checked':''}> Usar outro comandante apenas para assinatura nesta escala</label>
+            <label class="cmt-provisorio-opcao"><input type="checkbox" id="cmtProvisorioAtivo" ${formData.assinaturaCmtProvisoria.ativa?'checked':''}> Usar outro comandante apenas para assinatura nesta escala</label>
             <div id="cmtProvisorioCampos" ${formData.assinaturaCmtProvisoria.ativa?'':'hidden'} style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:10px">
               <label>Posto / graduação<input id="cmtProvisorioPosto" class="input-page" maxlength="40" value="${esc(formData.assinaturaCmtProvisoria.postoGrad)}" placeholder="Ex.: 1º Ten PM"></label>
               <label>Nome completo<input id="cmtProvisorioNome" class="input-page" maxlength="120" value="${esc(formData.assinaturaCmtProvisoria.nome)}"></label>
@@ -15027,7 +15030,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         linhas('demaisEsqDir',824,1513,1262,6,'Demais escalas à direita');
         linhas('osTatico',139,824,1423,8,'Ordens de Serviço FT');
         linhas('osRocam',824,1513,1423,8,'Ordens de Serviço ROCAM');
-        linhas('depoimento',139,824,1630,9,'Depoimentos');
+        linhas('depoimento',139,824,1630,6,'Depoimentos');
         return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
       function print(){
@@ -15053,12 +15056,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const image1='escala-base-p1.png',image2='escala-base-p2.png';
+        const image1='escala-base-p1.png?v=20261229b',image2='escala-base-p2.png?v=20261229b';
         const box=(x,y,w,h,html,style='')=>`<div style="position:absolute;left:${x/827*100}%;top:${y/1169*100}%;width:${w/827*100}%;height:${h/1169*100}%;overflow:hidden;white-space:pre-wrap;font:7.3pt Arial,sans-serif;line-height:1.12;padding:1px 2px;${style}">${html}</div>`;
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
-        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1837*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
+        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1768*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
         win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.1 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
