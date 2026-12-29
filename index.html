@@ -13260,9 +13260,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           }catch(err){if(atual())painel.textContent=err.message||String(err);}
           finally{btn.disabled=false;}
         }));
-        const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&x.situacao==='Em andamento');
-        lista.innerHTML='<h2>Afastamentos em andamento</h2>';
-        if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento em andamento.</p>');return;}
+        const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&['EM ANDAMENTO','PROGRAMADO','PROGRAMADA'].includes(normalizarTexto(x.situacao||'')))
+          .slice().sort((a,b)=>ordenarConsultaEfetivoHierarquiaReal(a,b)||String(a.inicio||'').localeCompare(String(b.inicio||'')));
+        lista.innerHTML='<h2>Afastamentos em andamento e programados</h2><p>Os afastamentos futuros aparecem como Programado e podem ser editados ou cancelados.</p>';
+        if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento em andamento ou programado.</p>');return;}
         lista.insertAdjacentHTML('beforeend','<div class="eap-tabela-wrap"><table class="eap-tabela"><thead><tr><th>POLICIAL</th><th>TIPO</th><th>PERÍODO</th><th>SITUAÇÃO</th><th>OBSERVAÇÕES</th><th>AÇÕES</th></tr></thead><tbody>'+registros.map((x,i)=>
           '<tr><td><strong>'+escapar([x.posto,x.re,x.nome].filter(Boolean).join(' · '))+'</strong></td><td>'+escapar(x.rotulo)+'</td><td>'+escapar(dataBR(x.inicio)+' a '+dataBR(x.termino))+'</td><td>'+escapar(x.situacao)+'</td><td>'+escapar(x.observacoes||'—')+'</td><td>'+(x.cancelado?'—':'<button type="button" class="btn-page" data-editar="'+i+'">EDITAR</button> <button type="button" class="btn-page" data-cancelar="'+i+'">CANCELAR</button>')+'</td></tr>'
         ).join('')+'</tbody></table></div>');
@@ -14143,6 +14144,83 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           if(vigentes10.has(chaveRE(re))&&!f.servicoAdm.manualCells.includes(i))f.servicoAdm.celulas[i]='';
         });
       }
+      function atualizarAfastamentosFuturos15(data,resp){
+        // Não altere o rascunho se a fonte não respondeu.
+        const lista=resp?.afastamentos||resp?.dados?.afastamentos;
+        if(!Array.isArray(lista))return;
+        const f=formData,avisos=[],dia=data.data;
+        const ativos=lista.filter(x=>!x.cancelado&&!x.cancelado_em&&!/CANCELAD|ANULAD/.test(norm5(x.situacao))&&
+          (!x.inicio||String(x.inicio).slice(0,10)<=dia)&&(!x.termino||String(x.termino).slice(0,10)>=dia));
+        const existentes=new Map();
+        for(const x of ativos){const id=chaveRE(x.re);if(!id)continue;if(!existentes.has(id))existentes.set(id,[]);existentes.get(id).push(x);}
+        const mesmos=(a,b)=>['tipo','nome','ini','fim','obs'].every(k=>String(a?.[k]||'')===String(b?.[k]||''));
+        // Apenas linhas criadas por esta rotina e ainda intactas podem ser atualizadas.
+        f.licR4=f.licR4.filter(r=>{
+          if(!r.autoAfast15)return true;
+          const id=chaveRE(r.autoAfast15.re),x=(existentes.get(id)||[]).find(v=>String(v.id||'')===String(r.autoAfast15.id||''));
+          if(!mesmos(r,r.autoAfast15.snapshot)){
+            avisos.push('Afastamento de '+r.nome+': linha editada na escala. Compare com o cadastro antes de imprimir.');
+            return true;
+          }
+          if(!x)return false;
+          const detalhe=String(x.detalhe||x.observacoes||''),tipo=String(x.rotulo||x.tipo||'Afastamento');
+          if(/DISPOSICAO.*\b(BTL|BATALHAO)\b|RESTRICAO OPERACIONAL/.test(norm5(tipo+' '+detalhe)))return false;
+          const p=porRE(id),n={tipo,nome:p?fullName(p):r.nome,ini:String(x.inicio||'').slice(0,10),fim:String(x.termino||'').slice(0,10),obs:detalhe};
+          Object.assign(r,n);r.autoAfast15.snapshot={...n};return true;
+        });
+        const linhasBtl=String(f.btalhao||'').split('\n').filter(v=>v.trim()),marcadores=f.autoBtl15||{},btlEditado=new Set();
+        for(const [id,info] of Object.entries(marcadores)){
+          const x=(existentes.get(id)||[]).find(v=>String(v.id||'')===String(info.id||''));
+          const tipo=String(x?.rotulo||x?.tipo||''),detalhe=String(x?.detalhe||x?.observacoes||'');
+          const naFonte=x&&/DISPOSICAO.*\b(BTL|BATALHAO)\b/.test(norm5(tipo+' '+detalhe));
+          const pos=linhasBtl.indexOf(info.linha);
+          if(pos<0){avisos.push('À disposição do BTL: lançamento de RE '+id+' foi editado. Confira o cadastro e o rascunho.');btlEditado.add(id);delete marcadores[id];continue;}
+          if(!naFonte){linhasBtl.splice(pos,1);delete marcadores[id];continue;}
+          const p=porRE(id),novo=(p?fullName(p):'RE '+id)+' | '+(detalhe||tipo);
+          linhasBtl[pos]=novo;info.linha=novo;
+        }
+        function ocupado(id){
+          const mapa=new Map();
+          for(const k of ['comando','tatico','rocam','cursos','folgas','folgas_oficiais','folgas_sargentos','folgas_cabos','folgas_soldados'])marcarTexto(mapa,f[k],k);
+          for(const re of asArray(f.servicoAdm?.celulas))if(chaveRE(re))mapa.set(chaveRE(re),'Administração');
+          for(const lista of asArray(f.demaisV2?.listas))for(const r of asArray(lista))if(chaveRE(r.re))mapa.set(chaveRE(r.re),'Demais escalas');
+          for(const texto of asArray(f.demaisV2?.anteriores))marcarTexto(mapa,texto,'Demais escalas');
+          return mapa.get(id)||'';
+        }
+        for(const [id,arr] of existentes){
+          const pm=porRE(id);if(!pm||btlEditado.has(id))continue;
+          if(arr.length>1){avisos.push('Há '+arr.length+' afastamentos de '+fullName(pm)+' para a data. Confira os períodos.');continue;}
+          const x=arr[0],tipo=String(x.rotulo||x.tipo||'Afastamento'),detalhe=String(x.detalhe||x.observacoes||''),desc=norm5(tipo+' '+detalhe);
+          const emBtl=/DISPOSICAO.*\b(BTL|BATALHAO)\b/.test(desc);
+          const temLic=f.licR4.some(r=>id6(achar6(r.nome))===id);
+          const temBtl=linhasBtl.some(v=>id6(achar6(v))===id);
+          if(temLic||temBtl){
+            if((emBtl&&temLic)||(!emBtl&&temBtl&&!/RESTRICAO OPERACIONAL/.test(desc)))
+              avisos.push('Confira a destinação de '+fullName(pm)+' entre o cadastro de afastamentos e a escala.');
+            if(temLic&&!emBtl){
+              const r=f.licR4.find(v=>id6(achar6(v.nome))===id);
+              const diferente=r&&(String(r.ini||'')!==String(x.inicio||'').slice(0,10)||
+                String(r.fim||'')!==String(x.termino||'').slice(0,10)||norm5(r.tipo)!==norm5(tipo));
+              if(diferente)avisos.push('Afastamento de '+fullName(pm)+' na escala difere do cadastro. Confira o tipo e as datas; o lançamento manual foi preservado.');
+            }
+            continue;
+          }
+          if(/RESTRICAO OPERACIONAL/.test(desc)&&!emBtl){
+            avisos.push('Restrição operacional de '+fullName(pm)+': informe no cadastro que está à disposição do Batalhão ou destine manualmente na escala.');
+            continue;
+          }
+          const onde=ocupado(id);
+          if(onde){avisos.push('Afastamento de '+fullName(pm)+' em '+labelDate(dia)+' conflita com '+onde+'. Confira antes de imprimir.');continue;}
+          if(emBtl){
+            const linha=fullName(pm)+' | '+(detalhe||tipo);
+            linhasBtl.push(linha);marcadores[id]={id:String(x.id||''),linha};
+          }else{
+            const r={tipo,nome:fullName(pm),ini:String(x.inicio||'').slice(0,10),fim:String(x.termino||'').slice(0,10),obs:detalhe};
+            r.autoAfast15={id:String(x.id||''),re:id,snapshot:{...r}};f.licR4.push(r);
+          }
+        }
+        f.btalhao=linhasBtl.join('\n');f.autoBtl15=marcadores;f.avisosAfast15=avisos;sincronizarLic();
+      }
       function lerLic(texto){
         return String(texto||'').split(/\r?\n/).filter(s=>s.trim()).map(s=>{
           const [tipo,nome='',ini='',fim='',...obs]=s.split('|').map(x=>x.trim());
@@ -14816,8 +14894,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].map(prefixoOperacionalEscala).join(' / ').replace(/ \/ $/,''):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)&&(t!=='ROCAM'||!/(moto|viatura|vtr|prefixo)/i.test(f))),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
         const dia=new Date(data.data+'T12:00:00Z').getUTCDay(),keys=['dom','seg','ter','qua','qui','sex','sab'],dkey=keys[dia];
         const adm=asArray(data.escalaAdm).map(x=>`${x.funcao||'ADM'} | ${x.postoGrad||''} ${x.re||''} ${x.nomeGuerra||''} | ${x[dkey]||'sem lançamento'}`).join('\n');
-        const allAbs=asArray(extra?.afastamentos?.afastamentos);const byRe=new Map(police.map(p=>[String(p.re).replace(/\D/g,''),p]));const unique=new Set(),lic=[],btl=[];
-        allAbs.filter(x=>!x.cancelado&&(!x.situacao||normalizarTexto(x.situacao)==='EM ANDAMENTO')&&(!x.inicio||x.inicio<=data.data)&&(!x.termino||x.termino>=data.data)).forEach(x=>{const re=String(x.re||'').replace(/\D/g,'');if(re&&unique.has(re))return;if(re)unique.add(re);const p=byRe.get(re)||{},detail=String(x.detalhe||x.observacoes||''),tipo=String(x.rotulo||x.tipo||'Afastamento');const name=fullName(p)||[x.posto||'',x.re||'',x.nome||''].filter(Boolean).join(' ');const line=`${tipo} | ${name} | ${labelDate(x.inicio)} | ${labelDate(x.termino)}${detail?' | '+detail:''}`;if(/DISPOSIÇÃO DO (BTL|BATALHÃO)/i.test(tipo+' '+detail))btl.push(`${name} | ${detail||tipo}`);else if(/RESTRIÇÃO OPERACIONAL/i.test(tipo+' '+detail))alerts.push(`Restrição operacional de ${name}: destinar manualmente ao campo adequado.`);else lic.push(line);});
+        const allAbs=asArray(extra?.afastamentos?.afastamentos);const byRe=new Map(police.map(p=>[String(p.re).replace(/\D/g,''),p])),byReBase=new Map(police.map(p=>[chaveRE(p.re),p]));const unique=new Set(),lic=[],btl=[];
+        allAbs.filter(x=>!x.cancelado&&!x.cancelado_em&&!/CANCELAD|ANULAD/.test(normalizarTexto(x.situacao||''))&&(!x.inicio||String(x.inicio).slice(0,10)<=data.data)&&(!x.termino||String(x.termino).slice(0,10)>=data.data)).forEach(x=>{const re=chaveRE(x.re);if(re&&unique.has(re))return;if(re)unique.add(re);const p=byReBase.get(re)||{},detail=String(x.detalhe||x.observacoes||''),tipo=String(x.rotulo||x.tipo||'Afastamento');const name=fullName(p)||[x.posto||'',x.re||'',x.nome||''].filter(Boolean).join(' ');const line=`${tipo} | ${name} | ${labelDate(x.inicio)} | ${labelDate(x.termino)}${detail?' | '+detail:''}`;if(/DISPOSICAO.*\b(BTL|BATALHAO)\b/.test(normalizarTexto(tipo+' '+detail)))btl.push(`${name} | ${detail||tipo}`);else if(/RESTRIÇÃO OPERACIONAL/i.test(tipo+' '+detail))alerts.push(`Restrição operacional de ${name}: destinar manualmente ao campo adequado.`);else lic.push(line);});
         const cursos=asArray(extra?.cursos?.cursos).filter(x=>!x.cancelado&&(!x.inicio||x.inicio<=data.data)&&(!x.termino||x.termino>=data.data)).map(x=>`${x.nome||x.curso||'Curso'} | ${x.policial||[x.posto||x.postoGrad||'',x.re||'',x.nome_guerra||x.nome||''].filter(Boolean).join(' ')} | ${labelDate(x.inicio)} | ${labelDate(x.termino)}`);
         const automaticFolgas=res.flatMap(r=>{const p=parsePayload(r);return asArray(r.itens?.length?r.itens:p.itens);}).filter(i=>i?.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial'&&i.valor).map(i=>i.valor);automaticFolgas.forEach(x=>{if(!folgaItems.includes(x))folgaItems.push(x);});
         const ops=asArray(extra?.operacoes?.operacoes||extra?.operacoes?.dados?.operacoes).filter(o=>o.data===data.data&&!o.cancelado);ops.forEach(o=>alerts.push(`Operação ${o.nome||''}: ${o.modalidade||''}; revista ${o.hora_apresentacao||''} em ${o.local_revista||''}.`));
@@ -14831,7 +14909,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const addOs=osActive.filter(o=>!seenOs.has(String(o.numero||'').replace(/\s/g,'').toUpperCase()));
         const osFT=addOs.filter(o=>/FT|TATICO|AMBOS/i.test(o.modalidade||o.foco||''));const osR=addOs.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||o.foco||''));
         const osLines=(list,opRows)=>[...list.map(o=>`${o.numero||''} | ${o.titulo||''}`),...opRows.map(o=>`${o.os||''} | ${o.nome||''}`)].filter(x=>x.trim()&&x.split('|')[0].trim()).join('\n');
-        const defaults={data:data.data,comando:comandante?fullName(comandante):'',administracao:'',servicoAdm:null,tatico:team.FT.join('\n'),rocam:team.ROCAM.join('\n'),horarioTatico:'Das 00h00 às 00h00',horarioRocam:'Das 00h00 às 00h00',demaisEsqEsq:'',demaisEsqDir:'',osTatico:osLines(osFT,ops.filter(o=>/TATICO|AMBOS|FT/i.test(o.modalidade||''))),osRocam:osLines(osR,ops.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||''))),operacoesDia:ops,depoimento:'',depoimentos:[],viaturas:'',afastamentos:lic.join('\n'),btalhao:btl.join('\n'),folgas:folgaItems.join('\n'),folgasManuais:[],cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesTaticoInfo:'',alteracoesRocam:'',alteracoesRocamInfo:'',alteracoesAdm:'',conferencia:comandante?assinaturaNome(comandante):'',assinaturas:`Elaborador: ${assinaturaNome({postoGrad:logado.postoGrad||'',nomeCompleto:logado.nomeCompleto||logado.nome||''})}\nEnc. Administração: ${encAdm?assinaturaNome(encAdm):'____________________'}\nComandante: ${comandante?assinaturaNome(comandante):'____________________'}`,alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas (classificação cadastrada)','Afastamentos','Cursos','Operações','Ordens de Serviço']};
+        const defaults={data:data.data,comando:comandante?fullName(comandante):'',administracao:'',servicoAdm:null,tatico:team.FT.join('\n'),rocam:team.ROCAM.join('\n'),horarioTatico:'Das 00h00 às 00h00',horarioRocam:'Das 00h00 às 00h00',demaisEsqEsq:'',demaisEsqDir:'',osTatico:osLines(osFT,ops.filter(o=>/TATICO|AMBOS|FT/i.test(o.modalidade||''))),osRocam:osLines(osR,ops.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||''))),operacoesDia:ops,depoimento:'',depoimentos:[],viaturas:'',afastamentos:'',btalhao:'',folgas:folgaItems.join('\n'),folgasManuais:[],cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesTaticoInfo:'',alteracoesRocam:'',alteracoesRocamInfo:'',alteracoesAdm:'',conferencia:comandante?assinaturaNome(comandante):'',assinaturas:`Elaborador: ${assinaturaNome({postoGrad:logado.postoGrad||'',nomeCompleto:logado.nomeCompleto||logado.nome||''})}\nEnc. Administração: ${encAdm?assinaturaNome(encAdm):'____________________'}\nComandante: ${comandante?assinaturaNome(comandante):'____________________'}`,alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas (classificação cadastrada)','Afastamentos','Cursos','Operações','Ordens de Serviço']};
         formData=Object.assign(defaults,saved);formData.data=data.data;formData.operacoesDia=ops;formData.fontes=defaults.fontes;formData.alertas=alerts;delete formData.efetivo;formData.fontes=[...new Set([...asArray(formData.fontes),'Quadro de Efetivo'])];
         if(!parseOperationalTeams(formData.tatico,'FT',formData.horarioTatico).length)formData.tatico=defaults.tatico;
         if(!parseOperationalTeams(formData.rocam,'ROCAM',formData.horarioRocam).length)formData.rocam=defaults.rocam;
@@ -14850,6 +14928,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         iniciar5(saved);
         if(!Array.isArray(formData.licR4))formData.licR4=lerLic(formData.afastamentos);
         integrar10(data,extra.periodos10);
+        atualizarAfastamentosFuturos15(data,extra.afastamentos);
         iniciar6(data,dkey,saved);
         iniciarDemais(data,extra,dkey,absenceItems,folgaItems);iniciar8(data);
         for(const id of vigentes10.keys())impedimentos.set(id,'Férias');
@@ -14933,6 +15012,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
         }
         if(erro10)avisos.push(erro10);
+        for(const aviso of asArray(f.avisosAfast15))avisos.push(aviso);
         for(const aviso of asArray(sourceData?.avisos13))avisos.push(aviso);
         for(const a of asArray(f.alertas))if(/^Fonte não consultada:/.test(a)&&!a.includes(erro10||'§')&&!a.includes('Quadro de Efetivo'))avisos.push(a);
         if(pendencias?.length)avisos.push('Dados incompletos: '+pendencias.join(', ')+'. Recarregue a escala.');
