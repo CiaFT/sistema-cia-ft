@@ -9356,7 +9356,7 @@ function epMesclarResenhaFt(payload,auto){
         VALORIZACAO_POLICIAL: { arquivo: './simbolo-home-valorizacao-policial-a65ac955ea.webp', alt: '' },
         AVISOS_CIA_FT: { arquivo: './simbolo-home-avisos-cia-ft-3d1161defc.webp', alt: '' },
         CONSULTA_EFETIVO: { arquivo: './simbolo-home-consulta-efetivo-8394737d9b.webp', alt: '' },
-        DEJEM_FT: { arquivo: './dejem_ft.webp?v=20261229r18', alt: '' },
+        DEJEM_FT: { arquivo: './dejem_ft.webp?v=20261229r19', alt: '' },
         DEJEM_ROCAM: { arquivo: './simbolo-home-dejem-rocam-1695ee991f.webp', alt: '' },
         DEPOIMENTOS_AUDIENCIAS: { arquivo: './simbolo-home-depoimentos-audiencias-a7e4437b36.webp', alt: '' },
         ESCALAS_E_FOLGAS: { arquivo: './simbolo-home-escalas-e-folgas-7d939ca66c.webp', alt: '' },
@@ -13504,13 +13504,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           <p>LP, LTS, Conval, etc</p>
         </div><div class="page-actions"><button type="button" class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
         <div class="modal-card"><p id="afastamentosMsgFt" role="status" aria-live="polite"></p>
-          <div id="afastamentosEditorFt"></div><div id="afastamentosDsFt"></div><div id="afastamentosListaFt"></div>
+          <div id="afastamentosEditorFt"></div><section id="feriasLegadasFt" class="modal-card" style="margin:14px 0;border:1px solid #d8dee5;background:#f8fafc"><h2>Saldo remanescente de férias sobrestadas em 2026</h2><p>Informe a data de início. O término é calculado pelo saldo, com baixa auditável e integração às telas de efetivo, resenha e escala.</p><div id="feriasLegadasConteudoFt">Carregando saldos…</div></section><div id="afastamentosDsFt"></div><div id="afastamentosListaFt"></div>
         </div></div>`;
       const painel=document.getElementById('afastamentosMsgFt');
       const editor=document.getElementById('afastamentosEditorFt');
       const lista=document.getElementById('afastamentosListaFt');
       const listaDs=document.getElementById('afastamentosDsFt');
+      const legadas=document.getElementById('feriasLegadasConteudoFt');
       const atual=()=>painel&&painel.isConnected;
+      let dadosLegadas={saldos:[],lancamentos:[]};
       const dataBR=d=>String(d||'').split('-').reverse().join('/');
       let dados=null, dsDados={itens:[]}, dsErro='';
       const perfilDs=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
@@ -13571,6 +13573,25 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         });
       }
 
+      function montarFeriasLegadas() {
+        if(!legadas)return;
+        const saldos=Array.isArray(dadosLegadas?.saldos)?dadosLegadas.saldos:[];
+        const movimentos=Array.isArray(dadosLegadas?.lancamentos)?dadosLegadas.lancamentos:[];
+        const dataLocal=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+        const br=d=>String(d||'').slice(0,10).split('-').reverse().join('/');
+        legadas.innerHTML=(saldos.length?'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px">'+saldos.map(x=>`<article class="modal-card" style="margin:0"><strong>${escapar([x.posto,x.re,x.nome].filter(Boolean).join(' · '))}</strong><p>Saldo confirmado: <b>${Number(x.disponivel||0)} dia(s)</b> de ${Number(x.total||0)}.</p><p style="font-size:12px;color:#52606d">Origem: ${escapar(x.origem||'Sobrestamento de férias 2026')}</p>${Number(x.disponivel||0)>0?`<div class="eap-form-grid"><label>Início das férias<input type="date" data-ferias-inicio="${escaparAttr(x.re_base)}" min="${escaparAttr(dataLocal)}"></label><label>Dias a utilizar<input type="number" data-ferias-dias="${escaparAttr(x.re_base)}" min="1" max="${Number(x.disponivel||0)}" value="${Number(x.disponivel||0)}"></label></div><button type="button" class="btn-primary-soft" data-ferias-lancar="${escaparAttr(x.re_base)}">PROGRAMAR FÉRIAS COM ESTE SALDO</button>`:'<p>Saldo integralmente utilizado.</p>'}</article>`).join('')+'</div>':'<p>Não há saldo legado disponível para lançamento.</p>')+(movimentos.length?'<h3 style="margin-top:18px">Lançamentos do saldo</h3><div class="eap-tabela-wrap"><table class="eap-tabela"><thead><tr><th>POLICIAL</th><th>PERÍODO</th><th>DIAS</th><th>SITUAÇÃO</th><th>AÇÃO</th></tr></thead><tbody>'+movimentos.map(x=>`<tr><td>${escapar([x.posto,x.re,x.nome].filter(Boolean).join(' · '))}</td><td>${escapar(br(x.inicio)+' a '+br(x.termino))}</td><td>${Number(x.dias||0)}</td><td>${escapar(x.situacao||'Programado')}</td><td>${x.cancelavel?`<button type="button" class="btn-page" data-ferias-cancelar="${escaparAttr(x.id)}">CANCELAR E RESTITUIR SALDO</button>`:'—'}</td></tr>`).join('')+'</tbody></table></div>':'');
+        legadas.querySelectorAll('[data-ferias-lancar]').forEach(btn=>btn.addEventListener('click',async()=>{
+          const re=btn.dataset.feriasLancar,inicio=legadas.querySelector(`[data-ferias-inicio="${CSS.escape(re)}"]`)?.value,dias=Number(legadas.querySelector(`[data-ferias-dias="${CSS.escape(re)}"]`)?.value);
+          if(!inicio||!Number.isInteger(dias)||dias<1){painel.textContent='Informe a data de início e a quantidade de dias do saldo.';return;}
+          if(!await confirmarToastFt('PROGRAMAR FÉRIAS REMANESCENTES',`Serão lançadas ${dias} férias corridos a partir de ${br(inicio)}. O sistema calculará o último dia e atualizará os módulos vinculados. Confirma?`)||!atual())return;
+          btn.disabled=true;try{await rpcPlanoFerias('ft_paf_saldo_ferias_remanescente_v1',{p_acao:'lancar',p_dados:{re_base:re,inicio,dias}});await carregar('Férias remanescentes programadas; saldo, efetivo e escala foram atualizados.');}catch(err){if(atual())painel.textContent=err.message||String(err);btn.disabled=false;}
+        }));
+        legadas.querySelectorAll('[data-ferias-cancelar]').forEach(btn=>btn.addEventListener('click',async()=>{
+          if(!await confirmarToastFt('CANCELAR FÉRIAS PROGRAMADAS','O cancelamento é permitido antes do primeiro dia. O período sairá dos módulos ativos e os dias voltarão ao saldo original.')||!atual())return;
+          btn.disabled=true;try{await rpcPlanoFerias('ft_paf_saldo_ferias_remanescente_v1',{p_acao:'cancelar',p_dados:{id:btn.dataset.feriasCancelar}});await carregar('Período cancelado e saldo restituído.');}catch(err){if(atual())painel.textContent=err.message||String(err);btn.disabled=false;}
+        }));
+      }
+
       function montarLista() {
         const dsItens=dsDados?.itens||[];
         listaDs.innerHTML='<h2>Dispensas de Serviço — fluxo PMP-118</h2><p>DS autorizadas pelo Cmt Cia e DS cuja autorização foi revertida. O cancelamento retira a DS dos fluxos ativos e preserva a tramitação no histórico.</p>'+
@@ -13592,7 +13613,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           }catch(err){if(atual())painel.textContent=err.message||String(err);}
           finally{btn.disabled=false;}
         }));
-        const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&['EM ANDAMENTO','PROGRAMADO','PROGRAMADA'].includes(normalizarTexto(x.situacao||'')))
+        const registros=(dados?.afastamentos||[]).filter(x=>!x.cancelado&&x.tipo!=='FERIAS_REMANESCENTES'&&['EM ANDAMENTO','PROGRAMADO','PROGRAMADA'].includes(normalizarTexto(x.situacao||'')))
           .slice().sort((a,b)=>ordenarConsultaEfetivoHierarquiaReal(a,b)||String(a.inicio||'').localeCompare(String(b.inicio||'')));
         lista.innerHTML='<h2>Afastamentos em andamento e programados</h2><p>Os afastamentos futuros aparecem como Programado e podem ser editados ou cancelados.</p>';
         if(!registros.length){lista.insertAdjacentHTML('beforeend','<p>Nenhum afastamento em andamento ou programado.</p>');return;}
@@ -13619,13 +13640,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         try{
           const respostas=await Promise.all([
             rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}),
-            rpcPlanoFerias('pmp118_ds_afastamentos_listar_v1',{}).then(r=>({ok:true,dados:r})).catch(e=>({ok:false,erro:e.message||String(e)}))
+            rpcPlanoFerias('pmp118_ds_afastamentos_listar_v1',{}).then(r=>({ok:true,dados:r})).catch(e=>({ok:false,erro:e.message||String(e)})),
+            rpcPlanoFerias('ft_paf_saldo_ferias_remanescente_v1',{p_acao:'listar',p_dados:{}}).then(r=>({ok:true,dados:r})).catch(e=>({ok:false,erro:e.message||String(e)}))
           ]);
           dados=respostas[0];
           dsDados=respostas[1].ok?(respostas[1].dados||{itens:[]}):{itens:[]};
           dsErro=respostas[1].ok?'':respostas[1].erro;
+          if(!respostas[2].ok)throw new Error('Não foi possível consultar o saldo remanescente: '+respostas[2].erro);
+          dadosLegadas=respostas[2].dados||{saldos:[],lancamentos:[]};
           if(!atual())return;
-          montarEditor();montarLista();painel.textContent=msg;
+          montarEditor();montarFeriasLegadas();montarLista();painel.textContent=msg;
         }catch(err){
           if(!atual())return;
           editor.replaceChildren();lista.replaceChildren();
@@ -14415,7 +14439,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           return `<section class="v3-lado"><h3>${titulo} · ${lista.length}</h3>${lista.map(fila).join('')||'<p>Sem viaturas.</p>'}</section>`;
         };
         const rows=coluna('4','4 rodas — Força Tática')+coluna('2','2 rodas — ROCAM')+coluna('','Classificação pendente');
-        return `<div style="overflow-x:auto"><div style="position:relative;min-width:790px;aspect-ratio:1376/232;overflow:hidden;background:white"><img alt="" src="escala-base-p1.png?v=20261229r18" style="position:absolute;max-width:none;width:${1654/1376*100}%;height:${2339/232*100}%;left:${-138/1376*100}%;top:${-1768/232*100}%">${svg}</div></div>
+        return `<div style="overflow-x:auto"><div style="position:relative;min-width:790px;aspect-ratio:1376/232;overflow:hidden;background:white"><img alt="" src="escala-base-p1.png?v=20261229r19" style="position:absolute;max-width:none;width:${1654/1376*100}%;height:${2339/232*100}%;left:${-138/1376*100}%;top:${-1768/232*100}%">${svg}</div></div>
           <div class="elab-note" style="margin:10px 0" aria-live="polite">${avisos.map(esc).join('<br>')}${Object.keys(aj).length?'<br>Ajustes manuais nesta escala: '+Object.keys(aj).length:''}</div>
           <details class="vtr-revisao"><summary style="cursor:pointer;font-weight:700">Conferir prefixos e ajustar esta escala</summary>
           <p class="elab-note">VTR baixada inclui Baixada, Baixada Pel e Projeto Básico. Total VTR inclui todos os prefixos não inativados. Alterações aqui valem só para este rascunho.</p>
@@ -15569,7 +15593,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const image1='escala-base-p1.png?v=20261229r18',image2='escala-base-p2.png?v=20261229r18';
+        const image1='escala-base-p1.png?v=20261229r19',image2='escala-base-p2.png?v=20261229r19';
         const box=(x,y,w,h,html,style='')=>`<div style="position:absolute;left:${x/827*100}%;top:${y/1169*100}%;width:${w/827*100}%;height:${h/1169*100}%;overflow:hidden;white-space:pre-wrap;font:7.3pt Arial,sans-serif;line-height:1.12;padding:1px 2px;${style}">${html}</div>`;
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
