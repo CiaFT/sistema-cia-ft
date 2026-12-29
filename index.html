@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.5.1 — AGENDA SEMANAL NA HOME
+SISTEMA CIA FT — PORTAL GITHUB V1.5.2 — EXCLUSÃO DE RASCUNHO DA ESCALA
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.5.1 — AGENDA SEMANAL NA PÁGINA INICIAL
+VERSÃO V1.5.2 — EXCLUSÃO DE RASCUNHO DA ESCALA
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão atualizada para V1.5.1 por determinação expressa do responsável.
+- Versão atualizada para V1.5.2 por determinação expressa do responsável.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -53,7 +53,7 @@ Banco de dados: Google Sheets.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="cia-ft-build" content="FT-V150-20261209-ELABORACAO-ESCALA">
-  <title>Portal Força Tática • V1.5.1</title>
+  <title>Portal Força Tática • V1.5.2</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7626,7 +7626,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.5.1
+          Portal Força Tática • V1.5.2
         </div>
       </main>
 
@@ -14092,10 +14092,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       window.scrollTo(0,0);
       const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
       document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
-        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.1 BETA</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
-        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button></div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.2 BETA</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button></div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
       const dataEl=document.getElementById('elabDataFt'),msg=document.getElementById('elabAvisoFt'),editor=document.getElementById('elabEditorFt');
-      const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt');
+      const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt'),btnDelete=document.getElementById('elabExcluirFt');
       let formData=null,sourceData=null,police=[];
       const esc=v=>escapar(String(v??'')), asArray=v=>Array.isArray(v)?v:[];
       const labelDate=iso=>iso?String(iso).split('-').reverse().join('/'):'—';
@@ -14973,7 +14973,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const vigente=()=>editor.isConnected&&APP.usuario===usuario&&formData===f&&dataEl.value===f.data;
         if(!vigente())return mostrarToastFt('DATA DA ESCALA','Recarregue os dados da data selecionada.','erro');
         if(tipo){
-          emCurso8=true;editor.inert=true;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
+          emCurso8=true;editor.inert=true;btnDelete.disabled=btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
           try{
             const efeito=ev&&!ev.cancelada?'O lançamento será retirado do Controle de Folgas e o saldo será recalculado.':'Não há baixa identificada no Controle de Folgas. Nenhum crédito será criado.';
             const ok=await confirmarToastFt('RETIRAR '+tipo+'?',fullName(porRE(id))+' · '+labelDate(f.data)+'\n\n'+efeito+(ped?' O pedido aprovado vinculado também será cancelado.':'')+' Se houver urgência na resenha, somente o Gestor poderá cancelá-la.'+(continuar?'\n\nConfirmar a retirada e o novo empenho?':'\n\nConfirmar a retirada?'),{confirmar:'RETIRAR '+tipo,cancelar:'MANTER FOLGA'});
@@ -14988,7 +14988,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           }catch(e){
             if(vigente())mostrarToastFt('RETIRADA NÃO CONFIRMADA',e.message+' Confira o Controle de Folgas e recarregue a escala antes de repetir.','erro');
             return;
-          }finally{emCurso8=false;editor.inert=false;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=false;}
+          }finally{emCurso8=false;editor.inert=false;btnDelete.disabled=btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=false;}
         }
         limpar12(id);
         if(continuar)continuar();
@@ -15084,7 +15084,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const nota=t=>{if(editor.isConnected&&formData===f)editor.querySelector('#nota8').textContent=t;};
         if(data!==dataEl.value)return nota('Recarregue a data selecionada.');
         if(!cancelar&&(f.folgasManuais.some(m=>chaveRE(m.re)===id&&m.tipo!==tipo)||ocup8.has(id)||ev&&!ev.cancelada||['FM','FF'].includes(fixos6.get(id)?.tipo)&&fixos6.get(id).tipo!==tipo))return nota('Confira o empenho ou a folga já registrada para este policial.');
-        emCurso8=true;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
+        emCurso8=true;btnDelete.disabled=btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
         async function enviar(operacao,extra={}){
           const resp=await chamarApi('folga_escala_r8',{data,re:id,tipo,operacao,...extra},{semCache:true});
           if(!resp?.ok)throw Error(resp?.erro||'Não houve confirmação do Controle de Folgas.');
@@ -15113,7 +15113,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           atualizarDemais();
           nota(fullName(p)+' · '+tipo+(cancelar?' cancelada. Saldo recalculado.':' registrada no Controle de Folgas.'));
         }catch(e){nota((e.message||String(e))+' Confira o Controle de Folgas antes de repetir.');}
-        finally{emCurso8=false;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=false;}
+        finally{emCurso8=false;btnDelete.disabled=btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=false;}
       }
       function painel6(){
         return `<div class="elab-note">Em serviço: ${servico6.map(n=>n+'º Pel').join(' e ')}. Os círculos são editáveis. Depoimentos não retiram o policial da folga.</div>
@@ -15516,8 +15516,17 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         renderEditor();
         return aviso26;
       }
-      async function load(){alerta11.hidden=true;msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
-        const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
+      async function load(reinicio=false){
+        const novo=reinicio===true;
+        alerta11.hidden=true;msg.textContent=novo?'Rascunho limpo. Consultando novamente os módulos do App Cia FT…':'Consultando os módulos do App Cia FT…';
+        editor.innerHTML='';formData=null;sourceData=null;dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;btnDelete.disabled=true;try{
+        const params={data:dataEl.value};
+        // Chave de consulta distinta evita reutilizar até uma leitura em andamento,
+        // iniciada antes da exclusão, para a reconstrução da escala.
+        if(novo)params.reinicio152=String(Date.now())+'-'+Math.random();
+        const data=await chamarApi('dados_elaboracao_escala',params,{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
+        if(novo&&data.dados?.rascunho)throw Error('Outra pessoa salvou um rascunho para esta data após a exclusão. Clique em CARREGAR DADOS para conferir a versão atual.');
+        if(novo&&!data.dados?.resenhas?.ok)throw Error('Não foi possível consultar as resenhas atualizadas. Clique em CARREGAR DADOS para tentar novamente.');
         const [periodos10,q9,afastRpc,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
         const reBaseAfast=x=>String(x??'').split('-')[0].replace(/\D/g,'').slice(0,6);
         const apiRowsAfast=asArray(data.dados.afastamentosEscala),disposicoesApi=new Map(apiRowsAfast.filter(x=>x?.disposicaoBtl===true).map(x=>[reBaseAfast(x.re),x]));
@@ -15525,8 +15534,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const afast={...(afastRpc||{}),afastamentos:fonteAfast.map(x=>{
           const apiAfast=disposicoesApi.get(reBaseAfast(x.re));return apiAfast?{...x,disposicaoBtl:true}:x;
         }),erro:fonteAfast.length?null:afastRpc?.erro};
-        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);const aviso26=await createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}${aviso26?' '+aviso26:''}`;
-      }catch(e){msg.textContent=e.message||String(e);}finally{dataEl.disabled=false;btnLoad.disabled=false;}}
+        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);const aviso26=await createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${novo?'Escala reiniciada do zero':sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}${aviso26?' '+aviso26:''}`;
+      }catch(e){msg.textContent=(novo?'Não foi possível concluir o novo carregamento. ':'')+(e.message||String(e));}finally{dataEl.disabled=false;btnLoad.disabled=false;btnDelete.disabled=false;}}
       let cia9=null;
       const postos9=[['cap','Cap PM'],['ten','Ten PM'],['sub_sgt','Subten / Sgt PM'],['cb_sd','Cb / Sd PM']];
       function companhia9(q){
@@ -15765,10 +15774,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
         const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${qv.svgPdf}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
-        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.1 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
+        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
       btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
-        editor.inert=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
+        editor.inert=btnDelete.disabled=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
         msg.textContent='Salvando rascunho…';
         try{
           const r=await chamarApi('salvar_rascunho_elaboracao_escala',{
@@ -15779,7 +15788,41 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           sourceData.rascunho={revisao:r.dados.revisao};
           msg.textContent='Rascunho salvo para '+labelDate(formData.data)+'.';
         }catch(e){msg.textContent=e.message||String(e);}
-        finally{editor.inert=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=false;}
+        finally{editor.inert=btnDelete.disabled=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=false;}
+      };
+      btnDelete.onclick=async()=>{
+        if(btnLoad.disabled||emCurso8)return;
+        const data=dataEl.value;
+        if(!data){mostrarToastFt('INFORME A DATA','Selecione a data da escala.','erro');return;}
+        const estadoAnterior={save:btnSave.disabled,pdf:btnPdf.disabled,inert:editor.inert,msg:msg.textContent};
+        let reiniciar=false;
+        editor.inert=true;btnDelete.disabled=btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
+        msg.textContent='Consultando o rascunho da data selecionada…';
+        try{
+          const r=await chamarApi('dados_rascunho_elaboracao_escala',{data},{semCache:true});
+          if(!r?.ok||r.dados?.data!==data||typeof r.dados.existe!=='boolean'||typeof r.dados.chave!=='string')throw Error(r?.erro||'Não foi possível verificar o rascunho. Atualize a API para a V1.5.2.');
+          const existe=r.dados.existe;
+          const ok=await confirmarToastFt(existe?'EXCLUIR RASCUNHO SALVO?':'REINICIAR ESCALA?',
+            (existe?'O rascunho salvo':'Não há rascunho salvo')+' para '+labelDate(data)+(existe?' será excluído definitivamente.':'.')+'\n\nTodos os ajustes manuais deste rascunho serão descartados. A escala será montada novamente com os dados dos módulos de origem. Lançamentos já gravados nesses módulos, inclusive no Controle de Folgas, serão mantidos.',
+            {confirmar:existe?'EXCLUIR E RECOMEÇAR':'RECOMEÇAR',cancelar:'CANCELAR'});
+          if(!ok){msg.textContent=estadoAnterior.msg;return;}
+          if(existe){
+            msg.textContent='Excluindo o rascunho da data selecionada…';
+            const d=await chamarApi('excluir_rascunho_elaboracao_escala',{data,chave:r.dados.chave},{semCache:true});
+            if(!d?.ok||d.dados?.data!==data||d.dados.excluido!==true||d.dados.quantidade<1)throw Error(d?.erro||'Não foi possível confirmar a exclusão. Consulte o rascunho novamente.');
+          }
+          reiniciar=true;
+          // Só descartar o formulário após confirmação positiva do servidor.
+          editor.inert=false;
+          await load(true);
+        }catch(e){msg.textContent=e.message||String(e);}
+        finally{
+          editor.inert=estadoAnterior.inert;
+          if(!reiniciar){
+            btnSave.disabled=estadoAnterior.save;btnPdf.disabled=estadoAnterior.pdf;
+            btnDelete.disabled=btnLoad.disabled=dataEl.disabled=false;
+          }
+        }
       };
       let frame9;
       function agenda9(){cancelAnimationFrame(frame9);frame9=requestAnimationFrame(()=>{if(formData&&editor.querySelector('#resumo9'))resumo9();});}
