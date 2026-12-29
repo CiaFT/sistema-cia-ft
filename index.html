@@ -14092,7 +14092,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       window.scrollTo(0,0);
       const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
       document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
-        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.2 BETA</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.2</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
         <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button></div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
       const dataEl=document.getElementById('elabDataFt'),msg=document.getElementById('elabAvisoFt'),editor=document.getElementById('elabEditorFt');
       const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt'),btnDelete=document.getElementById('elabExcluirFt');
@@ -14122,10 +14122,18 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const horario=h=>`Das ${(h[0]||'').replace(':','h')} às ${(h[1]||'').replace(':','h')}`;
         formData.administracao=[...a.horarios.map(horario),...['Enc Adm','Aux Adm','Aux Adm'].map((role,r)=>`${role} | ${a.celulas.slice(r*3,r*3+3).map(re=>{const p=police.find(x=>String(x.re)===String(re));return p?fullName(p):''}).filter(Boolean).join(' | ')}`)].join('\n');
       }
+      function horarioPadraoOperacionalR3(data){
+        const dia=new Date(data+'T12:00:00Z').getUTCDay();
+        return dia>=1&&dia<=4?'Das 10h45 às 23h00':'Das 14h45 às 03h00';
+      }
+      function horarioOperacionalR3(valor,data){
+        const h=String(valor||'').trim();
+        return !h||/^Das 00h00 às 00h00$/i.test(h)?horarioPadraoOperacionalR3(data):h;
+      }
       function parseOperationalTeams(text, modalidade, horarioPadrao){
         const rows=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),out=[];let cur=null;
         let ops7=[];
-        rows.forEach(line=>{if(/^OPERAÇÃO:/i.test(line)){ops7.push(line);return;}const h=line.match(/^(.*?)\s*[—-]\s*(?:EQUIPE\s*\d+\s*[—-]\s*)?(.*)$/i);const header=/POLICIAMENTO|FOR[CÇ]A\s+T[AÁ]TICA|RONDA\s+DE\s+APOIO|EQUIPE\s+FT|ROCAM/i.test(line)&&!/[|]/.test(line);if(h&&header){cur={operacoes:ops7.splice(0),modalidade:modalidade==='ROCAM'?'ROCAM':(/RONDA DE APOIO/i.test(h[1])?'Ronda de Apoio':'Força Tática'),viaturas:(h[2]||'').trim(),horario:horarioPadrao||'Das 00h00 às 00h00',membros:[]};out.push(cur);return;}const sep=line.indexOf('|');if(cur&&sep>0)cur.membros.push({funcao:line.slice(0,sep).trim(),policial:line.slice(sep+1).trim()});});return out;
+        rows.forEach(line=>{if(/^OPERAÇÃO:/i.test(line)){ops7.push(line);return;}const h=line.match(/^(.*?)\s*[—-]\s*(?:EQUIPE\s*\d+\s*[—-]\s*)?(.*)$/i);const header=/POLICIAMENTO|FOR[CÇ]A\s+T[AÁ]TICA|RONDA\s+DE\s+APOIO|EQUIPE\s+FT|ROCAM/i.test(line)&&!/[|]/.test(line);if(h&&header){cur={operacoes:ops7.splice(0),modalidade:modalidade==='ROCAM'?'ROCAM':(/RONDA DE APOIO/i.test(h[1])?'Ronda de Apoio':'Força Tática'),viaturas:(h[2]||'').trim(),horario:horarioOperacionalR3(horarioPadrao,formData?.data||dataEl.value),membros:[]};out.push(cur);return;}const sep=line.indexOf('|');if(cur&&sep>0)cur.membros.push({funcao:line.slice(0,sep).trim(),policial:line.slice(sep+1).trim()});});return out;
       }
       function operationalPoliceOptions(selected){
         return '<option value="">Selecione o policial</option>'+police.map(p=>`<option value="${esc(p.re)}" ${String(p.re)===String(selected||'')?'selected':''}>${esc(fullName(p))}</option>`).join('');
@@ -14135,14 +14143,14 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function operationalPoliceOptionsByText(text){const raw=String(text||'').trim(),id=raw.match(/\b\d{5,7}(?:-[a-z0-9])?\b/i)?.[0],p=id?porRE(id):police.find(x=>x.nomeGuerra&&norm5(raw)===norm5(x.nomeGuerra));if(p)return operationalPoliceOptions(p.re);return (raw?`<option value="" selected data-raw="${esc(raw)}">${esc(raw)}</option>`:'<option value="">Selecione o policial</option>')+police.map(x=>`<option value="${esc(x.re)}">${esc(fullName(x))}</option>`).join('');}
       function renderOperationalService(){
         const ft=parseOperationalTeams(formData.tatico,'FT',formData.horarioTatico),rc=parseOperationalTeams(formData.rocam,'ROCAM',formData.horarioRocam);
-        for(const [kind,teams] of [['FT',ft],['ROCAM',rc]])teams.forEach((t,i)=>{t.horario=formData.horas7?.[kind]?.[i]||t.horario;});
+        for(const [kind,teams] of [['FT',ft],['ROCAM',rc]])teams.forEach((t,i)=>{t.horario=horarioOperacionalR3(formData.horas7?.[kind]?.[i]||t.horario,formData.data);});
         const ftCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Comandante',policial:''},{funcao:'Motorista',policial:''}];return `<article class="op-team-card" data-op-team data-op-kind="FT" data-op-index="${i}"><div class="op-team-kicker">FORÇA TÁTICA</div><div class="op-team-fields"><label>Prefixo da vtr<input data-op-vtr value="${esc(t.viaturas||'')}" placeholder="Prefixo"></label><label>Modalidade<select data-op-mod><option value="Força Tática" ${t.modalidade==='Força Tática'?'selected':''}>Força Tática</option><option value="Ronda de Apoio" ${t.modalidade==='Ronda de Apoio'?'selected':''}>Ronda de Apoio</option></select></label><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label></div><div class="op-team-members">${ms.map(m=>`<div class="op-member-row"><span class="op-role">${esc(m.funcao||'Função')}</span><select data-op-pol>${operationalPoliceOptionsByText(m.policial)}</select></div>`).join('')}</div></article>`;};
         const rCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Encarregado',policial:''},{funcao:'Auxiliar',policial:''}],v=String(t.viaturas||'').split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);return `<article class="op-team-card op-rocam-card" data-op-team data-op-kind="ROCAM" data-op-index="${i}"><div class="op-team-kicker">ROCAM ${romanOperational(i)}</div><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label><div class="op-rocam-member"><b>Encarregado</b><input data-op-vtr0 value="${esc(v[0]||'')}" placeholder="Prefixo da vtr"><select data-op-pol0>${operationalPoliceOptionsByText(ms.find(m=>/encarregado|comandante/i.test(m.funcao))?.policial||ms[0]?.policial)}</select></div><div class="op-rocam-member"><b>Auxiliar</b><input data-op-vtr1 value="${esc(v[1]||'')}" placeholder="Prefixo da vtr"><select data-op-pol1>${operationalPoliceOptionsByText(ms.find(m=>/auxiliar|motorista/i.test(m.funcao))?.policial||ms[1]?.policial)}</select></div></article>`;};
         const cards=`<h3 class="op-section-title">Policiamento de Força Tática</h3><div class="op-ft-grid">${ft.length?ft.map(ftCard).join(''):'<div class="elab-note">Nenhuma equipe de Força Tática encontrada.</div>'}</div><h3 class="op-section-title op-section-rocam">Policiamento de ROCAM</h3><div class="op-rocam-grid">${rc.length?rc.map(rCard).join(''):'<div class="elab-note">Nenhuma equipe de ROCAM encontrada.</div>'}</div>`;
         return `${cards}<textarea data-field="tatico" class="op-source-hidden">${esc(formData.tatico||'')}</textarea><textarea data-field="rocam" class="op-source-hidden">${esc(formData.rocam||'')}</textarea><input data-field="horarioTatico" class="op-source-hidden" value="${esc(formData.horarioTatico||'Das 00h00 às 00h00')}"><input data-field="horarioRocam" class="op-source-hidden" value="${esc(formData.horarioRocam||'Das 00h00 às 00h00')}"><div class="elab-note" style="margin-top:10px">Os dados são preenchidos pelas Resenhas e podem ser ajustados pelo elaborador. Cada dupla de ROCAM corresponde a uma equipe.</div><div class="elab-tools" style="margin-top:8px"><label>Operação<select id="elabOpDia"><option value="">Selecione</option>${asArray(formData.operacoesDia).map((o,i)=>`<option value="${i}">${esc(o.nome||o.operacao||'Operação')} · ${esc(o.modalidade||'')}</option>`).join('')}</select></label><label>Modalidade da equipe<select id="elabOpModalidade"><option value="FT">Força Tática</option><option value="ROCAM">ROCAM</option></select></label><label>Equipe<select id="elabOpEquipe"><option value="">Selecione a equipe</option></select></label><button type="button" class="btn-page" id="elabOpVincular">VINCULAR OPERAÇÃO</button></div>`;
       }
       function syncOperationalTeams(){const out={FT:[],ROCAM:[]},orig={FT:parseOperationalTeams(formData.tatico,'FT'),ROCAM:parseOperationalTeams(formData.rocam,'ROCAM')};
-        formData.horas7={FT:[],ROCAM:[]};editor.querySelectorAll('[data-op-team]').forEach((card,i)=>{const kind=card.dataset.opKind,time=card.querySelector('[data-op-time]')?.value||'Das 00h00 às 00h00';const ix=Number(card.dataset.opIndex);
+        formData.horas7={FT:[],ROCAM:[]};editor.querySelectorAll('[data-op-team]').forEach((card,i)=>{const kind=card.dataset.opKind,time=card.querySelector('[data-op-time]')?.value||horarioPadraoOperacionalR3(formData.data);const ix=Number(card.dataset.opIndex);
         formData.horas7[kind][ix]=time;
         out[kind].push(...(orig[kind][ix]?.operacoes||[]));
         if(kind==='FT'){formData.horarioTatico=time;const mod=card.querySelector('[data-op-mod]')?.value||'Força Tática',v=card.querySelector('[data-op-vtr]')?.value||'';out.FT.push(`${mod.toUpperCase()} — EQUIPE ${Number(card.dataset.opIndex||i)+1} — ${v}`);card.querySelectorAll('.op-member-row').forEach(row=>{const role=row.querySelector('.op-role')?.textContent||'',sel=row.querySelector('[data-op-pol]'),p=police.find(x=>String(x.re)===String(sel?.value||'')),raw=sel?.selectedOptions?.[0]?.dataset?.raw||'';if(role||p||raw)out.FT.push(`${role} | ${p?fullName(p):raw}`);});}else{formData.horarioRocam=time;const v0=prefixoOperacionalEscala(card.querySelector('[data-op-vtr0]')?.value||''),v1=prefixoOperacionalEscala(card.querySelector('[data-op-vtr1]')?.value||''),s0=card.querySelector('[data-op-pol0]'),s1=card.querySelector('[data-op-pol1]'),p0=police.find(x=>String(x.re)===String(s0?.value||'')),p1=police.find(x=>String(x.re)===String(s1?.value||'')),raw0=s0?.selectedOptions?.[0]?.dataset?.raw||'',raw1=s1?.selectedOptions?.[0]?.dataset?.raw||'';out.ROCAM.push(`ROCAM — EQUIPE ${Number(card.dataset.opIndex||i)+1} — ${v1?[v0,v1].join(' / '):v0}`);out.ROCAM.push(`Encarregado | ${p0?fullName(p0):raw0}`);out.ROCAM.push(`Auxiliar | ${p1?fullName(p1):raw1}`);}});const set=(k,v)=>{const el=editor.querySelector(`[data-field="${k}"]`);if(el)el.value=v;formData[k]=v;};set('horarioTatico',formData.horas7.FT[0]||formData.horarioTatico);
@@ -14242,6 +14250,64 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const el=editor.querySelector('[data-field="btalhao"]');
         if(el)el.value=textoBtlVisivel15();
       }
+      function periodoAdmR3(valor){
+        const t=String(valor||'').trim(),n=normalizarTexto(t);
+        if(!t||adm6(t)||/FOLGA|DISPENSA|FERIAS|AFAST|CURSO|^(LP|FER|LSV|LTS|CEP)$/.test(n))return null;
+        const m=t.match(/(?:^|\b)(\d{1,2})\s*[:hH]\s*(\d{2})?\s*(?:às|as|a|[-–—])\s*(\d{1,2})\s*[:hH]\s*(\d{2})?/i);
+        if(m){
+          const h=[Number(m[1]),Number(m[3])],min=[Number(m[2]||0),Number(m[4]||0)];
+          if(h.every(x=>x<=23)&&min.every(x=>x<=59))return h.map((x,i)=>String(x).padStart(2,'0')+':'+String(min[i]).padStart(2,'0'));
+        }
+        if(/^(ME|MEIO EXPEDIENTE)(?: |$)/.test(n)){
+          if(/TARDE/.test(n))return ['13:00','18:00'];
+          if(/MANHA/.test(n))return ['08:00','13:00'];
+        }
+        return null;
+      }
+      function importarServicoAdmR3(linhas,dkey,byRe,avisos){
+        const horarios=[['08:00','18:00'],['08:00','13:00'],['07:00','21:00']],celulas=Array(9).fill(''),ocupados=new Set();
+        const itens=[];let auxRow=1;
+        for(const x of asArray(linhas)){
+          const duty=String(x[dkey]||'').trim(),n=normalizarTexto(duty);
+          if(!duty||adm6(duty)||/FOLGA|DISPENSA|FERIAS|AFAST|CURSO|^(LP|FER|LSV|LTS|CEP)$/.test(n))continue;
+          const p=byRe.get(String(x.re||'').replace(/\D/g,''))||porRE(x.re);if(!p)continue;
+          const role=normalizarTexto(p.funcao||''),enc=/ENC.*ADM|ENCARREGADO.*ADMIN/.test(role),aux=/AUX.*ADM|AUXILIAR.*ADMIN/.test(role);
+          if(!enc&&!aux)continue;
+          const h=periodoAdmR3(duty),preferido=/^(ME|MEIO EXPEDIENTE)(?: |$)/.test(n)?1:enc?2:0;
+          itens.push({p,enc,h:h||horarios[preferido].slice(),preferido,row:enc?0:Math.min(auxRow++,2)});
+        }
+        // Reservar primeiro as colunas dos horários que já coincidem com a matriz;
+        // depois aproveitar uma coluna livre para intervalos diferentes.
+        const iguais=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+        itens.sort((a,b)=>Number(horarios.some(h=>iguais(b.h,h)))-Number(horarios.some(h=>iguais(a.h,h))));
+        for(const {p,enc,h,preferido,row} of itens){
+          let col=h?horarios.findIndex(v=>iguais(v,h)):preferido;
+          if(h&&col<0){
+            const ordem=[preferido,...[0,1,2].filter(i=>i!==preferido)];
+            col=ordem.find(i=>!ocupados.has(i));
+            if(col!==undefined)horarios[col]=h;
+          }
+          const slots=col==null||col<0?[]:enc?[col]:[row*3+col,(3-row)*3+col];
+          const ix=slots.find(i=>!celulas[i]);
+          if(ix===undefined){avisos.push('Escala ADM: '+fullName(p)+' não coube no quadro de horários. Confira e ajuste manualmente.');continue;}
+          celulas[ix]=String(p.re);ocupados.add(col);
+        }
+        return {horarios,celulas,manualCells:[]};
+      }
+      function textoHorarioAdmR3(valor){
+        const h=periodoAdmR3(valor);
+        return h?'Das '+h[0].replace(':','h')+' às '+h[1].replace(':','h'):'';
+      }
+      function horarioEquipeCiaR3(r,id){
+        const origem=textoHorarioAdmR3(admDia6.get(id));
+        if(r.horarioManualR3===true)return;
+        // Nos rascunhos anteriores, os horários não eram importados;
+        // texto existente é um ajuste local e deve ser preservado.
+        if(r.horarioOrigemR3===undefined&&String(r.horario||'').trim()){
+          r.horarioManualR3=true;return;
+        }
+        r.horario=origem;r.horarioOrigemR3=origem;
+      }
       function atualizarDemais(){
         const d=formData.demaisV2,fora=ocupados(),usados=new Set();
         for(const r of d.listas.flat())if(r.re&&!r.auto){
@@ -14263,6 +14329,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             let r=a.find(x=>x.auto===id)||a.find(x=>x.fixa8&&!x.re&&!x.auto&&!x.editado);
             if(!r){r={funcao:rotulo,horario:'',fixa8:true};a.push(r);}
             r.auto=id;r.re=p.re;
+            if(funcao==='EQ CMT CIA FT')horarioEquipeCiaR3(r,id);
           }
           if(!a.some(r=>r.fixa8))a.unshift({fixa8:true,funcao:rotulo,re:'',horario:''});
         }
@@ -14308,6 +14375,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             const r=a[Number(t.closest('[data-ix]').dataset.ix)];
             if(k==='re'&&r.auto){d.omitidos.push(r.auto);delete r.auto;}
             r[k]=t.value;r.editado=true;
+            if(k==='horario')r.horarioManualR3=true;
             if(k==='re')atualizarDemais();
           };
         });
@@ -14368,10 +14436,39 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           else if(a)vAvisos.push(v.prefixo+': cadastro alterado. Prevalece a situação atual.');
         }
       }
+      function prefixosAusentesR3(){
+        const falhas=[],identificado=v=>{
+          const id=normalizarTexto(prefixoOperacionalEscala(v)).replace(/[^A-Z0-9]/g,'');
+          return !!id&&!['SEMVIATURA','SEMVTR','SEMPREFIXO','NAOINFORMADO','NAOINFORMADA','NA','NONE'].includes(id);
+        };
+        for(const [campo,mod] of [['tatico','FT'],['rocam','ROCAM']]){
+          for(const [i,t] of parseOperationalTeams(formData[campo],mod).entries()){
+            const membros=t.membros.filter(m=>String(m.policial||'').trim()&&!/^[-—_]+$/.test(String(m.policial).trim()));
+            if(!membros.length)continue;
+            const equipe=mod+' '+romanOperational(i);
+            if(mod==='FT'){
+              if(!identificado(t.viaturas))falhas.push(equipe+': informe o prefixo da viatura.');
+            }else{
+              const motos=String(t.viaturas||'').split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);
+              membros.forEach((m,j)=>{
+                const pos=indiceMotoR3(m,j);
+                if(!identificado(motos[pos]))falhas.push(equipe+' · '+m.funcao+' ('+m.policial+'): informe o prefixo da viatura.');
+              });
+            }
+          }
+        }
+        return falhas;
+      }
+      function indiceMotoR3(m,j){
+        if(j>1)return j;
+        if(/encarregado|comandante/i.test(m.funcao))return 0;
+        if(/auxiliar|motorista/i.test(m.funcao))return 1;
+        return j;
+      }
       function quadroVtr(){
         const g=Object.fromEntries(Object.keys(vGrupos).map(k=>[k,[]])),aj=formData.ajustesVtrR2;
 
-        const alocados=new Map(),resultado=new Map(),problemas=[],repetidos=new Set();
+        const alocados=new Map(),resultado=new Map(),problemas=prefixosAusentesR3(),repetidos=new Set();
         const cadastro=new Map(vLinhas.map(v=>[v.id,v]));
         for(const [campo,mod,rodas] of [['tatico','FT','4'],['rocam','ROCAM','2']]){
           const equipes=parseOperationalTeams(formData[campo],mod,'');
@@ -15469,10 +15566,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const conflitos=[],mudancas=[],planos={};
         for(const [kind,campo,horarioCampo] of [['FT','tatico','horarioTatico'],['ROCAM','rocam','horarioRocam']]){
           const hr=formData[horarioCampo];
-          const a=parseOperationalTeams(base.team[kind].join('\n'),kind,hr);
-          const n=parseOperationalTeams(atual.team[kind].join('\n'),kind,hr);
+          const a=parseOperationalTeams(base.team[kind].join('\n'),kind,horarioPadraoOperacionalR3(data.data));
+          const n=parseOperationalTeams(atual.team[kind].join('\n'),kind,horarioPadraoOperacionalR3(data.data));
           const v=parseOperationalTeams(formData[campo],kind,hr);
-          v.forEach((t,i)=>{t.horario=formData.horas7?.[kind]?.[i]||t.horario;});
+          v.forEach((t,i)=>{t.horario=horarioOperacionalR3(formData.horas7?.[kind]?.[i]||t.horario,formData.data);});
           const ka=base.chaves[kind],kn=atual.chaves[kind];
           if(JSON.stringify(a)===JSON.stringify(n)&&JSON.stringify(ka)===JSON.stringify(kn))continue;
           const equipes=[],indices=new Map(ka.map((k,i)=>[k,i]));
@@ -15559,8 +15656,15 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const addOs=osActive.filter(o=>!seenOs.has(String(o.numero||'').replace(/\s/g,'').toUpperCase()));
         const osFT=addOs.filter(o=>/FT|TATICO|AMBOS/i.test(o.modalidade||o.foco||''));const osR=addOs.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||o.foco||''));
         const osLines=(list,opRows)=>[...list.map(o=>`${o.numero||''} | ${o.titulo||''}`),...opRows.map(o=>`${o.os||''} | ${o.nome||''}`)].filter(x=>x.trim()&&x.split('|')[0].trim()).join('\n');
-        const defaults={data:data.data,comando:comandante?fullName(comandante):'',administracao:'',servicoAdm:null,tatico:team.FT.join('\n'),rocam:team.ROCAM.join('\n'),horarioTatico:'Das 00h00 às 00h00',horarioRocam:'Das 00h00 às 00h00',demaisEsqEsq:'',demaisEsqDir:'',osTatico:osLines(osFT,ops.filter(o=>/TATICO|AMBOS|FT/i.test(o.modalidade||''))),osRocam:osLines(osR,ops.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||''))),operacoesDia:ops,depoimento:'',depoimentos:[],viaturas:'',afastamentos:'',btalhao:'',folgas:folgaItems.join('\n'),folgasManuais:[],cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesTaticoInfo:'',alteracoesRocam:'',alteracoesRocamInfo:'',alteracoesAdm:'',conferencia:comandante?assinaturaNome(comandante):'',assinaturas:`Elaborador: ${assinaturaNome({postoGrad:logado.postoGrad||'',nomeCompleto:logado.nomeCompleto||logado.nome||''})}\nEnc. Administração: ${encAdm?assinaturaNome(encAdm):'____________________'}\nComandante: ${comandante?assinaturaNome(comandante):'____________________'}`,alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas (classificação cadastrada)','Afastamentos','Cursos','Operações','Ordens de Serviço']};
+        const defaults={data:data.data,comando:comandante?fullName(comandante):'',administracao:'',servicoAdm:null,tatico:team.FT.join('\n'),rocam:team.ROCAM.join('\n'),horarioTatico:horarioPadraoOperacionalR3(data.data),horarioRocam:horarioPadraoOperacionalR3(data.data),demaisEsqEsq:'',demaisEsqDir:'',osTatico:osLines(osFT,ops.filter(o=>/TATICO|AMBOS|FT/i.test(o.modalidade||''))),osRocam:osLines(osR,ops.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||''))),operacoesDia:ops,depoimento:'',depoimentos:[],viaturas:'',afastamentos:'',btalhao:'',folgas:folgaItems.join('\n'),folgasManuais:[],cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesTaticoInfo:'',alteracoesRocam:'',alteracoesRocamInfo:'',alteracoesAdm:'',conferencia:comandante?assinaturaNome(comandante):'',assinaturas:`Elaborador: ${assinaturaNome({postoGrad:logado.postoGrad||'',nomeCompleto:logado.nomeCompleto||logado.nome||''})}\nEnc. Administração: ${encAdm?assinaturaNome(encAdm):'____________________'}\nComandante: ${comandante?assinaturaNome(comandante):'____________________'}`,alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas (classificação cadastrada)','Afastamentos','Cursos','Operações','Ordens de Serviço']};
         formData=Object.assign(defaults,saved);formData.data=data.data;formData.operacoesDia=ops;formData.fontes=defaults.fontes;formData.alertas=alerts;delete formData.efetivo;formData.fontes=[...new Set([...asArray(formData.fontes),'Quadro de Efetivo'])];
+        for(const [kind,campo,hr] of [['FT','tatico','horarioTatico'],['ROCAM','rocam','horarioRocam']]){
+          const padrao=horarioPadraoOperacionalR3(data.data),anterior=formData[hr];
+          formData[hr]=horarioOperacionalR3(anterior,data.data);
+          formData.horas7??={};
+          formData.horas7[kind]=parseOperationalTeams(formData[campo],kind,formData[hr]).map((t,i)=>
+            horarioOperacionalR3(formData.horas7[kind]?.[i]||(i===0?anterior:padrao),data.data));
+        }
         if(!parseOperationalTeams(formData.tatico,'FT',formData.horarioTatico).length)formData.tatico=defaults.tatico;
         if(!parseOperationalTeams(formData.rocam,'ROCAM',formData.horarioRocam).length)formData.rocam=defaults.rocam;
         const aviso26=await conciliarResenha26(data,res,saved);
@@ -15570,9 +15674,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           state.celulas=state.celulas.map((re,i)=>{if(!re||manual.has(i))return re;const p=byRe.get(String(re).replace(/\D/g,'')),role=normalizarTexto(p?.funcao||'');return /ENC.*ADM|ENCARREGADO.*ADMIN|AUX.*ADM|AUXILIAR.*ADMIN/.test(role)?re:'';});
           state.manualCells=Array.from(manual);formData.servicoAdm=state;
         }else{
-          const horarios=[['08:00','18:00'],['08:00','13:00'],['07:00','21:00']],celulas=Array(9).fill('');let auxRow=1;
-          asArray(data.escalaAdm).forEach(x=>{const duty=String(x[dkey]||'').trim();if(!duty||adm6(duty)||/FOLGA|DISPENSA|FERIAS|AFAST|CURSO/.test(normalizarTexto(duty)))return;const p=byRe.get(String(x.re||'').replace(/\D/g,''));if(!p)return;const role=normalizarTexto(p.funcao||''),re=String(p.re);if(/ENC.*ADM|ENCARREGADO.*ADMIN/.test(role)){celulas[2]=re;return;}if(/AUX.*ADM|AUXILIAR.*ADMIN/.test(role)){let col=0;if(/ME|MEIO EXPEDIENTE/.test(normalizarTexto(duty))){col=1;if(/TARDE/.test(normalizarTexto(duty)))horarios[1]=['13:00','18:00'];}let row=Math.min(auxRow,2);auxRow++;celulas[row*3+col]=re;}});
-          formData.servicoAdm={horarios,celulas,manualCells:[]};
+          formData.servicoAdm=importarServicoAdmR3(data.escalaAdm,dkey,byRe,alerts);
         }
         formData.depoimentos=asArray(formData.depoimentos);formData.folgasManuais=asArray(formData.folgasManuais);
         montarFrota(vi);
@@ -15683,6 +15785,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const pm=porRE(id),motivo=impedimentos?.get(id);
           faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
         }
+        for(const v of prefixosAusentesR3())avisos.push('PDF bloqueado: '+v);
+        for(const v of asArray(f.alertas))if(/^Escala ADM:/.test(v))avisos.push(v);
         if(erro10)avisos.push(erro10);
         for(const aviso of asArray(f.avisosAfast15))avisos.push(aviso);
         for(const aviso of asArray(sourceData?.avisos13))avisos.push(aviso);
@@ -15745,7 +15849,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         for(const [kind,campo,x,x2] of [['FT','tatico',139,824],['ROCAM','rocam',824,1513]]){
           const ft=kind==='FT',times=formData.horas7?.[kind]||[],teams=parseOperationalTeams(formData[campo],kind,ft?formData.horarioTatico:formData.horarioRocam);
           const titulo=t=>ft?(t.modalidade==='Ronda de Apoio'?'RONDA DE APOIO':'POLICIAMENTO DE FORÇA TÁTICA'):'POLICIAMENTO DE ROCAM';
-          const titulos=[...new Set(teams.map(titulo))],horas=teams.map((t,i)=>times[i]||t.horario),distintas=new Set(horas).size>1;
+          const titulos=[...new Set(teams.map(titulo))],horas=teams.map((t,i)=>horarioOperacionalR3(times[i]||t.horario,formData.data)),distintas=new Set(horas).size>1;
           cel(x,x2,594,617,titulos.join(' / ')||(ft?'POLICIAMENTO DE FORÇA TÁTICA':'POLICIAMENTO DE ROCAM'),false,true);
           cel(x,x2,617,640,distintas?horas.map((h,i)=>romanOperational(i)+': '+h).join(' · '):horas[0],false,true);
           if(teams.length>(ft?4:8))avisos.push('Excesso de equipes de '+kind+' na matriz.');
@@ -15765,7 +15869,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             if(membrosVisiveis.length>limite)avisos.push('Equipe '+kind+' '+(i+1)+' excede as linhas da matriz.');
             (ft?membrosVisiveis:membrosVisiveis.slice(0,limite)).forEach((m,j)=>{
               const cellStep=ft?23:rocamStep,yy=top+j*cellStep;
-              if(!ft)cel(824,960,yy,yy+cellStep,motos[j],false,true);
+              if(!ft)cel(824,960,yy,yy+cellStep,motos[indiceMotoR3(m,j)],false,true);
               cel(ft?272:960,ft?403:1096,yy,yy+cellStep,m.funcao);
               const re=m.policial.match(/\b\d{5,7}(?:-[a-z0-9])?\b/i)?.[0],p=re&&porRE(re);
               const nome=p?fullName(p):m.policial.replace(/^(.+?\bPM)\s+(.+?)\s*[—–-]\s*RE\s+(.+)$/i,'$1 $3 $2');
@@ -15823,6 +15927,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           campo.scrollIntoView({block:'center'});campo.focus();return;
         }
         if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
+        const semVtr=prefixosAusentesR3();
+        if(semVtr.length){msg.textContent='PDF bloqueado. '+semVtr.join(' ');msg.scrollIntoView({block:'center'});return;}
         if(avisoLic()){msg.textContent=avisoLic();editor.querySelector('#licR4').scrollIntoView();return;}
         const fol6=pdf6();
         if(fol6.falhas.length||editor.querySelector('#pend6 [data-pendente8]')){msg.textContent=fol6.falhas.join('; ')||'Consulte e confirme as folgas pendentes antes de imprimir.';msg.scrollIntoView();return;}
@@ -15844,7 +15950,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
         const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${qv.svgPdf}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
-        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
+        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
       btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
         editor.inert=btnDelete.disabled=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
