@@ -14246,6 +14246,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           {key:'cmt',titulo:'Comandante',lista:ativos.filter(p=>func(p)==='CMT CIA FT')}
         ];
         const ant=saved.responsaveis5,original=saved.assinaturas||'';
+        const provisoria=saved.assinaturaCmtProvisoria||{};
+        formData.assinaturaCmtProvisoria={ativa:provisoria.ativa===true,nome:String(provisoria.nome||''),postoGrad:String(provisoria.postoGrad||'')};
         if(!ant&&original)formData.assinaturasAnteriores5=original;
         formData.responsaveis5={};
         cargos5.forEach((c,i)=>{
@@ -14261,11 +14263,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       const selecionado5=c=>c.lista.find(p=>chaveRE(p.re)===formData.responsaveis5[c.key]);
       function sincronizar5(){
-        const c=selecionado5(cargos5[2])||(cargos5[2].lista.length===1?cargos5[2].lista[0]:null);
-        formData.conferencia=c?.nomeCompleto?.trim()&&c.postoGrad?assinaturaNome(c):'';
+        const provisoria=formData.assinaturaCmtProvisoria;
+        const c=provisoria?.ativa?{nomeCompleto:provisoria.nome,postoGrad:provisoria.postoGrad}:selecionado5(cargos5[2])||(cargos5[2].lista.length===1?cargos5[2].lista[0]:null);
+        formData.conferencia=c?.nomeCompleto?.trim()&&c.postoGrad?.trim()?assinaturaNome(c):'';
         const out=editor.querySelector('#conferencia9');
         if(out)out.textContent=formData.conferencia||'Confira o cadastro do comandante e a seleção em Assinaturas.';
-        formData.assinaturas=cargos5.map(c=>c.titulo+': '+(selecionado5(c)?nome5(selecionado5(c)):'____________________')).join('\n');
+        formData.assinaturas=cargos5.map(c=>c.titulo+': '+(c.key==='cmt'&&provisoria?.ativa?(formData.conferencia||'____________________'):selecionado5(c)?nome5(selecionado5(c)):'____________________')).join('\n');
       }
       function painel5(){
         return `<style>
@@ -14277,10 +14280,19 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         </style><div id="ass5">${cargos5.map(c=>`<label>${c.titulo}
           <select aria-label="${c.titulo}" data-cargo="${c.key}" ${c.lista.length?'':'disabled'}><option value="">${c.lista.length?'Selecione o policial':'Sem policial cadastrado'}</option>
           ${c.lista.map(p=>`<option value="${chaveRE(p.re)}" ${p===selecionado5(c)?'selected':''}>${esc(fullName(p))}</option>`).join('')}</select><output></output></label>`).join('')}</div>
+          <div class="elab-cmt-provisorio" style="margin-top:12px;padding:12px;border:1px solid #cbd5df;border-radius:9px">
+            <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cmtProvisorioAtivo" ${formData.assinaturaCmtProvisoria.ativa?'checked':''}> Usar outro comandante apenas para assinatura nesta escala</label>
+            <div id="cmtProvisorioCampos" ${formData.assinaturaCmtProvisoria.ativa?'':'hidden'} style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:10px">
+              <label>Posto / graduação<input id="cmtProvisorioPosto" class="input-page" maxlength="40" value="${esc(formData.assinaturaCmtProvisoria.postoGrad)}" placeholder="Ex.: 1º Ten PM"></label>
+              <label>Nome completo<input id="cmtProvisorioNome" class="input-page" maxlength="120" value="${esc(formData.assinaturaCmtProvisoria.nome)}"></label>
+            </div>
+            <small>Vale para a assinatura e para Conferência e Alterações desta escala. O comandante do quadro de serviço e o efetivo permanecem conforme o cadastro.</small>
+          </div>
           ${formData.assinaturasAnteriores5?`<details style="margin-top:12px"><summary>Texto do rascunho anterior para conferência</summary><div style="white-space:pre-wrap">${esc(formData.assinaturasAnteriores5)}</div></details>`:''}`;
       }
       const linhasAss5=c=>{
-        const p=selecionado5(c);
+        const m=formData.assinaturaCmtProvisoria;
+        const p=c.key==='cmt'&&m?.ativa?{nomeCompleto:m.nome,postoGrad:m.postoGrad}:selecionado5(c);
         return [p?String(p.nomeCompleto||'').trim():'',[p?.postoGrad,c.titulo].filter(Boolean).join(' - ')];
       };
       function ligar5(){
@@ -14293,6 +14305,22 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           sel.onchange=()=>{sel.nextElementSibling.style.color="";if(msg.textContent.startsWith("Selecione o Elaborador"))msg.textContent="";formData.responsaveis5[c.key]=sel.value;sincronizar5();mostrar();};
           mostrar();
         });
+        const ativo=editor.querySelector('#cmtProvisorioAtivo'),campos=editor.querySelector('#cmtProvisorioCampos'),nome=editor.querySelector('#cmtProvisorioNome'),posto=editor.querySelector('#cmtProvisorioPosto');
+        const atualizarProvisorio=()=>{
+          const m=formData.assinaturaCmtProvisoria;
+          m.ativa=ativo.checked;m.nome=nome.value;m.postoGrad=posto.value;
+          campos.hidden=!m.ativa;
+          // O estilo inline em grid não pode anular o atributo hidden.
+          campos.style.display=m.ativa?'grid':'none';
+          sincronizar5();
+          const sel=editor.querySelector('[data-cargo="cmt"]'),[n,c]=linhasAss5(cargos5[2]);
+          sel.disabled=m.ativa||!cargos5[2].lista.length;
+          sel.nextElementSibling.innerHTML=esc(n||(m.ativa?'Informe o nome completo':'Nome em branco no PDF'))+'<br><strong>'+esc(c)+'</strong>';
+        };
+        ativo.addEventListener('change',atualizarProvisorio);
+        nome.addEventListener('input',atualizarProvisorio);
+        posto.addEventListener('input',atualizarProvisorio);
+        atualizarProvisorio();
       }
       function pdf5(){
         const xs=[139,537,1028,1513],ctx=document.createElement('canvas').getContext('2d');
