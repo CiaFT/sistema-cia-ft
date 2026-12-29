@@ -9321,6 +9321,7 @@ function epMesclarResenhaFt(payload,auto){
         ROTINAS_OPERACIONAIS:'Ocorrências, formulários, ICC, EAP e plano anual de férias.',
         CONSULTA_EFETIVO:'Consulta de informações do efetivo.',
         DEJEM_ROCAM:'Solicitação de vagas e consultas.',
+        DEJEM_FT:'Solicitação de vagas e consultas.',
         DEPOIMENTOS_AUDIENCIAS:'Audiências, depoimentos, citação e ciência.',
         GESTAO_CIA_FT:'Acesso às ferramentas de gestão administrativa da Companhia.',
         VIATURAS:'Consulta e gestão de frota das 4 rodas e 2 rodas.',
@@ -9337,7 +9338,7 @@ function epMesclarResenhaFt(payload,auto){
       const prioridades = administrativo
         ? ['GESTAO_CIA_FT','AVISOS_CIA_FT',...(podeEnviarResenha ? ['RESENHA_DE_ESCALAS'] : []),'ESCALAS_E_FOLGAS','ESPACO_PEL']
         : [ ...(podeEnviarResenha ? ['RESENHA_DE_ESCALAS'] : []), 'ESCALAS_E_FOLGAS','ESPACO_PEL','AVISOS_CIA_FT','GESTAO_CIA_FT'];
-      const ordem = [...new Set([...prioridades,'RESENHA_DE_ESCALAS','DEPOIMENTOS_AUDIENCIAS','ROTINAS_OPERACIONAIS','CONSULTA_EFETIVO','VIATURAS','DEJEM_ROCAM',...unicos.keys()])];
+      const ordem = [...new Set([...prioridades,'RESENHA_DE_ESCALAS','DEPOIMENTOS_AUDIENCIAS','ROTINAS_OPERACIONAIS','CONSULTA_EFETIVO','VIATURAS','DEJEM_ROCAM','DEJEM_FT',...unicos.keys()])];
       return ordem.filter(id => id !== 'VALORIZACAO_POLICIAL' && unicos.has(id)).concat(unicos.has('VALORIZACAO_POLICIAL') ? ['VALORIZACAO_POLICIAL'] : []).map(id => unicos.get(id));
     }
 
@@ -9349,6 +9350,7 @@ function epMesclarResenhaFt(payload,auto){
         VALORIZACAO_POLICIAL: { arquivo: './simbolo-home-valorizacao-policial-a65ac955ea.webp', alt: '' },
         AVISOS_CIA_FT: { arquivo: './simbolo-home-avisos-cia-ft-3d1161defc.webp', alt: '' },
         CONSULTA_EFETIVO: { arquivo: './simbolo-home-consulta-efetivo-8394737d9b.webp', alt: '' },
+        DEJEM_FT: { arquivo: './dejem_ft.webp', alt: '' },
         DEJEM_ROCAM: { arquivo: './simbolo-home-dejem-rocam-1695ee991f.webp', alt: '' },
         DEPOIMENTOS_AUDIENCIAS: { arquivo: './simbolo-home-depoimentos-audiencias-a7e4437b36.webp', alt: '' },
         ESCALAS_E_FOLGAS: { arquivo: './simbolo-home-escalas-e-folgas-7d939ca66c.webp', alt: '' },
@@ -9610,6 +9612,8 @@ function epMesclarResenhaFt(payload,auto){
         abrirCop();
         return;
       }
+
+      if (normalizarModuloCliente(id) === 'DEJEM_FT') { abrirDejemFt(); return; }
 
       if (normalizarModuloCliente(id) === 'DEJEM_ROCAM') {
         if (!usuarioTemPermissaoCliente('DEJEM_ROCAM', 'visualizar')) {
@@ -12633,6 +12637,327 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
     }
 
 
+    function abrirDejemFt() {
+      window.scrollTo(0, 0);
+      if (APP.dejemFtExpiracaoTimer) clearTimeout(APP.dejemFtExpiracaoTimer);
+      APP.dejemFtExpiracaoTimer = null;
+      APP.dadosDejemFt = null;
+      document.getElementById('appConteudo').innerHTML = `
+        <div class="page-wrap">
+          <div class="page-header">
+            <div class="page-header-row">
+              <div>
+                <div class="page-kicker">Previsão Escala DEJEM • FT</div>
+                <h1>DEJEM FT</h1>
+                <p>Inscrições semanais para as escalas de segunda-feira a domingo.</p>
+              </div>
+              <div class="page-actions"><button class="btn-page" onclick="abrirHome()">VOLTAR</button></div>
+            </div>
+          </div>
+          <div id="dejemConteudo"><div class="resenha-loading">Carregando DEJEM FT...</div></div>
+        </div>`;
+      carregarDejemFt();
+    }
+
+
+    function carregarDejemFt() {
+      return chamarApi('dados_dejem_ft', {
+        login: APP.credenciais.login,
+        senha: APP.credenciais.senha
+      }, { semCache: true }).then(function(resp) {
+        if (!resp || !resp.ok) throw new Error(resp && resp.erro ? resp.erro : 'Falha ao carregar a DEJEM FT.');
+        APP.dadosDejemFt = resp.dados;
+        renderizarDejemFt();
+      }).catch(function(err) {
+        const box = document.getElementById('dejemConteudo');
+        if (box && !APP.dadosDejemFt) box.innerHTML = '<div class="adm-alerta">' + escapar(err.message || String(err)) + '</div>';
+        else if (APP.dadosDejemFt) mostrarToastFt('DEJEM FT', 'Os dados salvos permanecem na tela, mas a atualização automática falhou. Tente atualizar novamente.', 'atencao');
+      });
+    }
+
+
+    function renderizarDejemFt() {
+      const box = document.getElementById('dejemConteudo');
+      const d = APP.dadosDejemFt;
+      if (!box || !d || !d.ciclo) return;
+      const cap = d.capacidades || {};
+      const prazoTexto = cap.emergenciaAberta ? 'INSCRIÇÕES REABERTAS • EMERGÊNCIA' : cap.prazoEncerrado ? 'INSCRIÇÕES ENCERRADAS' : 'INSCRIÇÕES ABERTAS';
+      box.innerHTML = `
+        <section class="dejem-status">
+          <div><h2>Período da DEJEM: ${escapar(d.ciclo.inicioBR)} a ${escapar(d.ciclo.fimBR)}</h2><p>Equipe válida: três policiais, com pelo menos um oficial ou sargento. A quarta vaga é excedente.</p></div>
+          <div class="dejem-deadline ${cap.prazoEncerrado&&!cap.emergenciaAberta ? 'fechado' : ''}">${prazoTexto}<strong>${d.ciclo.prazoAntecipado ? 'Prazo antecipado' : 'Prazo de inscrições'}: ${escapar(d.ciclo.limiteBR)}</strong></div>
+        </section>
+        ${cap.somenteConsulta ? '<div class="resenha-edicao-banner" style="margin:12px 0;padding:12px 14px;border:1px solid #cbd5e1;background:#f1f5f9;border-radius:12px;color:#334155"><strong>AUXILIAR ADMINISTRATIVO — CONSULTA E FECHAMENTO</strong><br>Este perfil pode consultar a escala, fechar após o encerramento das inscrições e emitir os relatórios. Inscrições continuam restritas às modalidades TÁTICO, ROCAM e DUQUE.</div>' : ''}
+        ${d.gestorLiberacao ? `<div class="dejem-close"><h3>Acesso à DEJEM FT: ${d.liberada?'LIBERADO':'RESTRITO AO GESTOR'}</h3>${d.previa?'<p>Prévia de testes: inscrições e ciclos ficam separados dos dados oficiais que serão criados após a liberação.</p>':''}<button type="button" onclick="alterarLiberacaoDejemFt()">${d.liberada?'RESTRINGIR ACESSO':'LIBERAR PARA O EFETIVO AUTORIZADO'}</button></div>` : ''}
+        <div class="dejem-days">${(d.dias || []).map(function(dia) { return montarDiaDejemFt(dia, d); }).join('')}</div>
+        ${montarFechamentoDejemFt(d)}
+        ${montarAjustePrazoDejemFt(d)}
+        ${montarRelacaoFinalDejemFt(d.relacaoFechamento)}
+        ${montarResumoP3DejemFt(d.ultimoFechamento)}
+        ${montarTotaisDejemFt(d.totais || [])}
+      `;
+      box.onclick=function(ev){
+        const b=ev.target.closest('button.dejem-action');if(!b)return;
+        if(b.classList.contains('inscrever'))inscreverDejemFt(b.dataset.dia,b.dataset.hora,b);
+        else if(b.classList.contains('cancelar'))confirmarCancelamentoDejemFt(b.dataset.id,b);
+        else if(b.classList.contains('excluir'))confirmarExclusaoInscricaoDejemFt(b.dataset.id,b.dataset.nome,b);
+      };
+      agendarExpiracaoRelacaoDejemFt();
+    }
+
+
+    function pelEmServicoDejemFt(dataISO) {
+      const partes = String(dataISO || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!partes) return '';
+      const data = Date.UTC(Number(partes[1]), Number(partes[2]) - 1, Number(partes[3]));
+      const referencia = Date.UTC(2026, 10, 16); // 16/11/2026: 2º Pel
+      const dias = Math.round((data - referencia) / 86400000);
+      return Math.abs(dias % 2) === 0 ? '2º Pel' : '1º Pel';
+    }
+
+    function montarDiaDejemFt(dia, dados) {
+      const pelServico = pelEmServicoDejemFt(dia.dataISO);
+      return '<section class="dejem-day"><div class="dejem-day-head"><strong>' + escapar(dia.diaSemana || '') + '</strong><span class="dejem-pel-servico">' + (pelServico ? 'Serviço ordinário: ' + escapar(pelServico) : '') + '</span><time>' + escapar(dia.dataBR || '') + '</time></div><div class="dejem-slots">' +
+        (dados.horarios || []).map(function(horario) { return montarHorarioDejemFt(dia, horario, dados); }).join('') + '</div></section>';
+    }
+
+
+    function montarHorarioDejemFt(dia, horario, dados) {
+      const inscricoes=(dados.inscricoes||[]).filter(x=>x.dataISO===dia.dataISO&&x.horario===horario).sort((a,b)=>Number(a.posicao)-Number(b.posicao));
+      const n=inscricoes.length;
+      const lider=inscricoes.some(x=>/(^|[^A-Z])(SGT|SARGENTO|TEN|TENENTE|CAP|CAPITAO|MAJ|MAJOR|CEL|CORONEL|ASPIRANTE)([^A-Z]|$)/.test(normalizarTexto(x.postoGrad||'')));
+      const estado=n===0?'SEM INSCRITOS':n<3?'EQUIPE INCOMPLETA':n===4?'EXCEDENTE — ESCOLHER INSCRITO':lider?'EQUIPE VÁLIDA':'SEM OFICIAL OU SARGENTO';
+      return '<div class="dejem-slot"><div class="dejem-slot-head"><strong>'+escapar(horario)+'h</strong><span>'+n+'/4 INSCRIÇÕES • '+estado+'</span></div><div class="dejem-vagas">'+[1,2,3,4].map(pos=>montarVagaDejemFt(dia,horario,pos,inscricoes.find(x=>Number(x.posicao)===pos)||null,inscricoes,dados)).join('')+'</div></div>';
+    }
+    function montarVagaDejemFt(dia,horario,posicao,item,inscricoes,dados) {
+      const extra=posicao===4, cap=dados.capacidades||{};
+      const proprio=item&&normalizarReClienteFrequencia(item.re||'')===normalizarReClienteFrequencia(dados.usuarioRe||'');
+      let conteudo='<div class="dejem-empty">'+(extra?'Vaga extra disponível':'Vaga disponível')+'</div>',acao='';
+      if(item){
+        conteudo='<div class="dejem-pm"><strong>'+escapar([item.postoGrad,item.re,item.nomeGuerra].filter(Boolean).join(' '))+'</strong><small>'+escapar(item.pelotao||'PEL NÃO INFORMADO')+(extra?' • 4ª POSIÇÃO':'')+'</small></div>';
+        if(proprio&&cap.podeCancelarPropria)acao='<button type="button" class="dejem-action cancelar" data-id="'+escaparAttr(item.id)+'">CANCELAR</button>';
+        else if(cap.podeExcluirNoFechamento&&inscricoes.length>3)acao='<button type="button" class="dejem-action excluir" data-id="'+escaparAttr(item.id)+'" data-nome="'+escaparAttr([item.postoGrad,item.re,item.nomeGuerra].filter(Boolean).join(' '))+'">EXCLUIR</button>';
+      }else if(cap.podeInscrever&&inscricoes.length<4){
+        acao='<button type="button" class="dejem-action inscrever" data-dia="'+escaparAttr(dia.dataISO)+'" data-hora="'+escaparAttr(horario)+'">INSCREVER</button>';
+      }
+      return '<div class="dejem-vaga '+(extra?'extra':'')+'"><div class="dejem-vaga-num">'+posicao+'ª</div>'+conteudo+acao+'</div>';
+    }
+
+    function inscreverDejemFt(dataISO, horario, botao) {
+      const d = APP.dadosDejemFt || {};
+      confirmarToastFt('CONFIRMAR DEJEM', 'Deseja se inscrever em ' + dataISOParaBR(dataISO) + ' às ' + horario + 'h?', { confirmar: 'CONFIRMAR INSCRIÇÃO', cancelar: 'VOLTAR' }).then(function(confirmado) {
+        if (!confirmado) return;
+        executarAcaoDejemFt('inscrever_dejem_ft', { cicloId: d.ciclo && d.ciclo.id, dataISO: dataISO, horario: horario }, botao, 'INSCREVENDO...');
+      });
+    }
+
+
+    function confirmarCancelamentoDejemFt(id, botao) {
+      confirmarToastFt('CANCELAR INSCRIÇÃO', 'Confirma o cancelamento da sua inscrição nesta escala?', { confirmar: 'CANCELAR INSCRIÇÃO', cancelar: 'MANTER' }).then(function(confirmado) {
+        if (confirmado) executarAcaoDejemFt('cancelar_dejem_ft', { idInscricao: id }, botao, 'CANCELANDO...');
+      });
+    }
+
+
+    function confirmarExclusaoInscricaoDejemFt(id, policial, botao) {
+      confirmarToastFt('DECISÃO DO FECHAMENTO', 'Excluir ' + policial + ' desta data e horário?', { confirmar: 'EXCLUIR DA ESCALA', cancelar: 'MANTER' }).then(function(confirmado) {
+        if (confirmado) executarAcaoDejemFt('excluir_inscricao_dejem_ft', { idInscricao: id }, botao, 'EXCLUINDO...');
+      });
+    }
+
+
+    function executarAcaoDejemFt(acao, params, botao, textoEspera) {
+      const anterior = botao ? botao.textContent : '';
+      if (botao) { botao.disabled = true; botao.textContent = textoEspera || 'AGUARDE...'; }
+      chamarApi(acao, Object.assign({ login: APP.credenciais.login, senha: APP.credenciais.senha }, params || {})).then(function(resp) {
+        if (!resp || !resp.ok) throw new Error(resp && resp.erro ? resp.erro : 'A operação não foi concluída.');
+        aplicarResultadoLocalDejemFt(acao, params || {}, resp.dados || {});
+        mostrarToastFt('DEJEM FT', resp.dados && resp.dados.mensagem || 'Operação concluída.');
+        carregarDejemFt();
+      }).catch(function(err) {
+        mostrarToastFt('DEJEM FT', err.message || String(err), 'erro');
+        if (botao && document.body.contains(botao)) { botao.disabled = false; botao.textContent = anterior; }
+      });
+    }
+
+
+    function aplicarResultadoLocalDejemFt(acao, params, dados) {
+      const atual = APP.dadosDejemFt;
+      if (!atual) return;
+      const inscricoes = Array.isArray(atual.inscricoes) ? atual.inscricoes.slice() : [];
+      if (acao === 'inscrever_dejem_ft' && dados.inscricao) {
+        const nova = dados.inscricao;
+        atual.inscricoes = inscricoes.filter(function(item) { return item.id !== nova.id; }).concat([nova]);
+      } else if (acao === 'antecipar_prazo_dejem_ft' && dados.limiteISO) {
+        Object.assign(atual.ciclo,{limiteISO:dados.limiteISO,limiteBR:dados.limiteBR,prazoAntecipado:dados.prazoAntecipado});
+      } else if (acao === 'cancelar_dejem_ft' || acao === 'excluir_inscricao_dejem_ft') {
+        atual.inscricoes = inscricoes.filter(function(item) { return item.id !== params.idInscricao; });
+      }
+      renderizarDejemFt();
+    }
+
+
+    function montarAjustePrazoDejemFt(dados) {
+      if (!dados.capacidades || !dados.capacidades.podeAnteciparPrazo) return '';
+      const ciclo=dados.ciclo;
+      return `<details class="dejem-close">
+        <summary style="cursor:pointer;font-weight:700">AJUSTAR PRAZO DESTE CICLO</summary>
+        <p>Prazo vigente: <strong>${escapar(ciclo.limiteBR)}</strong> · Prazo normal: ${escapar(ciclo.limiteNormalBR)} · Horário de São Paulo.</p>
+        <form onsubmit="ajustarPrazoDejemFt(event,this)" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+          <label>Novo prazo<br><input name="novoPrazo" type="datetime-local" required></label>
+          <label>Motivo da alteração<br><input name="motivo" type="text" minlength="5" maxlength="240" required placeholder="Ex.: suspensão do expediente"></label>
+          <button type="submit">REVISAR ALTERAÇÃO</button>
+        </form>
+      </details>`;
+    }
+
+    function ajustarPrazoDejemFt(evento,form) {
+      evento.preventDefault();
+      const atual=APP.dadosDejemFt;
+      if (!atual || !atual.capacidades || !atual.capacidades.podeAnteciparPrazo) return;
+      const ciclo=atual.ciclo;
+      const novoPrazo=form.elements.novoPrazo.value,motivo=form.elements.motivo.value.trim();
+      const partes=novoPrazo.split('T'), data=(partes[0]||'').split('-').reverse().join('/');
+      confirmarToastFt('ALTERAR O PRAZO DE INSCRIÇÕES','De '+ciclo.limiteBR+' para '+data+' às '+partes[1]+' (São Paulo). As inscrições deste ciclo serão aceitas até o novo horário. As próximas semanas mantêm o prazo normal.',{confirmar:'SALVAR PRAZO',cancelar:'VOLTAR'}).then(function(ok) {
+        if(ok) executarAcaoDejemFt('antecipar_prazo_dejem_ft',{cicloId:ciclo.id,prazoAtual:ciclo.limiteISO,novoPrazo:novoPrazo,motivo:motivo},form.querySelector('button'),'SALVANDO...');
+      });
+    }
+
+    function montarFechamentoDejemFt(dados) {
+      const cap = dados.capacidades || {};
+      if(cap.emergenciaAberta){
+        if(!cap.podeAcaoEmergencia)return '<div class="dejem-close"><h3>Ciclo reaberto em caráter emergencial</h3><p>O Gestor reabriu as inscrições. Aguarde o encerramento do ciclo pelo Gestor para a geração dos resumos.</p></div>';
+        const excesso=(dados.slotsComExcesso||[]).length>0;
+        return '<div class="dejem-close '+(excesso?'excesso':'')+'"><h3>Inscrições reabertas — controle do Gestor</h3><p>'+(excesso?'Há quatro inscritos nos horários: <strong>'+escapar((dados.slotsComExcesso||[]).join(', '))+'</strong>. Exclua um inscrito em cada horário; a equipe deve ter oficial ou sargento.':'Ao encerrar, serão confirmadas as equipes de três com ao menos um oficial ou sargento; os resumos do ciclo serão atualizados para o P3.')+'</p><button type="button" onclick="confirmarAcaoEmergenciaDejemFt(this)" '+(cap.podeFechar?'':'disabled')+'>ENCERRAR CICLO E GERAR RESUMOS</button></div>';
+      }
+      const botaoEmergencia=cap.podeAcaoEmergencia?'<div class="dejem-close"><h3>Reabertura emergencial</h3><p>Em caso de necessidade após o prazo deste ciclo, reabra as inscrições. O mesmo botão servirá depois para encerrar e gerar os resumos.</p><button type="button" onclick="confirmarAcaoEmergenciaDejemFt(this)">REABRIR INSCRIÇÕES</button></div>':'';
+      if (!cap.prazoEncerrado) return '<div class="dejem-close"><h3>Fechamento semanal</h3><p>O fechamento administrativo será liberado após ' + escapar(dados.ciclo.limiteBR || '') + '.</p><button type="button" disabled>AGUARDANDO O PRAZO</button></div>';
+      if (!cap.podeExcluirNoFechamento && !cap.podeFechar) return '<div class="dejem-close"><h3>Inscrições encerradas</h3><p>A escala aguarda conferência e fechamento administrativo.</p></div>'+botaoEmergencia;
+      const excessos = dados.slotsComExcesso || [];
+      return '<div class="dejem-close ' + (excessos.length ? 'excesso' : '') + '"><h3>Fechamento semanal</h3><p>' +
+        (excessos.length ? 'Há quatro inscritos nestes horários: <strong>' + escapar(excessos.join(', ')) + '</strong>. Exclua um inscrito em cada horário; a equipe restante deve ter oficial ou sargento.' : 'Serão confirmadas equipes com três policiais, incluindo oficial ou sargento. As demais não serão escaladas.') +
+        '</p><button type="button" onclick="confirmarFechamentoDejemFt(this)" ' + (cap.podeFechar ? '' : 'disabled') + '>FECHAR E GERAR RESUMO P3</button></div>'+botaoEmergencia;
+    }
+
+
+    function confirmarFechamentoDejemFt(botao) {
+      const d = APP.dadosDejemFt || {};
+      confirmarToastFt('ENCERRAR CICLO DEJEM FT', 'Serão confirmadas somente equipes com três policiais, incluindo ao menos um oficial ou sargento. Inscrições em equipes incompletas ou sem chefia não serão enviadas nos resumos. Deseja encerrar o ciclo e gerar os dados para o P3?', { confirmar: 'ENCERRAR E GERAR RESUMOS', cancelar: 'CANCELAR' }).then(function(confirmado) {
+        if (confirmado) executarAcaoDejemFt('fechar_dejem_ft', { cicloId: d.ciclo && d.ciclo.id }, botao, 'FECHANDO...');
+      });
+    }
+
+    function confirmarAcaoEmergenciaDejemFt(botao){
+      const d=APP.dadosDejemFt||{},cap=d.capacidades||{};
+      if(!cap.podeAcaoEmergencia)return;
+      if(cap.emergenciaAberta)return confirmarFechamentoDejemFt(botao);
+      confirmarToastFt('REABRIR INSCRIÇÕES — EMERGÊNCIA','O prazo de inscrições deste ciclo já encerrou. Reabrir permitirá novas inscrições neste mesmo ciclo. Depois, use este mesmo botão para encerrar o ciclo e gerar os resumos para o P3.',{confirmar:'REABRIR INSCRIÇÕES',cancelar:'CANCELAR'}).then(function(confirmado){
+        if(confirmado)executarAcaoDejemFt('reabrir_dejem_ft',{cicloId:d.ciclo&&d.ciclo.id},botao,'REABRINDO...');
+      });
+    }
+
+
+    function montarResumoP3DejemFt(resumo) {
+      if (!resumo) return '';
+      return '<section class="dejem-panel"><div class="dejem-panel-head"><div><h3>Último fechamento — solicitação ao P3</h3><p>Período de ' + escapar(resumo.inicioBR || '') + ' a ' + escapar(resumo.fimBR || '') + '. Quantidades separadas por oficial, Subten/Sgt e Cb/Sd.</p></div><button type="button" class="dejem-copy" onclick="copiarResumoP3DejemFt()">COPIAR RESUMO P3</button></div>' +
+        '<div class="dejem-table-wrap"><table class="dejem-table"><thead><tr><th>DATA</th><th>HORÁRIO</th><th>OFICIAL</th><th>SUBTEN/SGT</th><th>CB/SD</th><th>TOTAL</th></tr></thead><tbody>' +
+        (resumo.linhas || []).map(function(item) { return '<tr><td>' + escapar(item.diaSemana + ' • ' + item.dataBR) + '</td><td>' + escapar(item.horario) + 'h</td><td>' + Number(item.oficiais || 0) + '</td><td>' + Number(item.sgt || 0) + '</td><td>' + Number(item.cbSd || 0) + '</td><td>' + Number(item.total || 0) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></section>';
+    }
+
+
+    function copiarResumoP3DejemFt() {
+      const texto = String(APP.dadosDejemFt && APP.dadosDejemFt.ultimoFechamento && APP.dadosDejemFt.ultimoFechamento.texto || '');
+      if (!texto) return;
+      const concluir = function() { mostrarToastFt('Resumo copiado', 'A solicitação de vagas está pronta para ser encaminhada ao P3.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(concluir).catch(function() { copiarTextoDejemFallback(texto); concluir(); });
+      else { copiarTextoDejemFallback(texto); concluir(); }
+    }
+
+
+    function montarRelacaoFinalDejemFt(relacao) {
+      if (!relacao || !Array.isArray(relacao.linhas) || !relacao.linhas.length) return '';
+      return '<section class="dejem-panel"><div class="dejem-panel-head"><div><h3>Relação final — escalados e excedentes</h3><p>Distribuição consolidada após o fechamento, pronta para encaminhamento ao P3.</p><p class="dejem-final-expira">Disponível no App até ' + escapar(relacao.expiraEmBR || 'sexta-feira, 23h59') + '.</p></div><button type="button" class="dejem-copy" onclick="copiarRelacaoFinalDejemFt()">COPIAR RELAÇÃO FINAL</button></div>' +
+        '<div class="dejem-final-list">' + relacao.linhas.map(function(linha) {
+          return '<article class="dejem-final-slot"><div class="dejem-final-slot-head"><strong>' + escapar([linha.diaSemana, linha.dataBR].filter(Boolean).join(' • ')) + '</strong><span>' + escapar(linha.horario || '') + 'h</span></div><div class="dejem-final-grupos">' +
+            montarGrupoRelacaoFinalDejemFt('ESCALADOS', linha.escalados || [], 'escalados') +
+            montarGrupoRelacaoFinalDejemFt('EXCEDENTES / NÃO ESCALADOS', linha.excedentes || [], 'excedentes') +
+          '</div></article>';
+        }).join('') + '</div></section>';
+    }
+
+
+    function montarGrupoRelacaoFinalDejemFt(titulo, policiais, classe) {
+      const lista = Array.isArray(policiais) ? policiais : [];
+      return '<div class="dejem-final-grupo ' + classe + '"><h4>' + escapar(titulo) + '</h4>' +
+        (lista.length ? lista.map(function(pm) {
+          return '<div class="dejem-final-pm"><strong>' + escapar([pm.postoGrad, pm.re, pm.nomeGuerra].filter(Boolean).join(' ')) + '</strong><small>' + escapar(pm.pelotao || 'PEL NÃO INFORMADO') + '</small></div>';
+        }).join('') : '<div class="dejem-final-vazio">Nenhum policial.</div>') + '</div>';
+    }
+
+
+    function copiarRelacaoFinalDejemFt() {
+      const texto = String(APP.dadosDejemFt && APP.dadosDejemFt.relacaoFechamento && APP.dadosDejemFt.relacaoFechamento.texto || '');
+      if (!texto) return;
+      const concluir = function() { mostrarToastFt('Relação copiada', 'Escalados e excedentes estão prontos para encaminhamento ao P3.'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(concluir).catch(function() { copiarTextoDejemFallback(texto); concluir(); });
+      else { copiarTextoDejemFallback(texto); concluir(); }
+    }
+
+
+    function agendarExpiracaoRelacaoDejemFt() {
+      if (APP.dejemFtExpiracaoTimer) clearTimeout(APP.dejemFtExpiracaoTimer);
+      APP.dejemFtExpiracaoTimer = null;
+      const relacao = APP.dadosDejemFt && APP.dadosDejemFt.relacaoFechamento;
+      if (!relacao || !relacao.expiraEmISO) return;
+      const expiraEm = Date.parse(relacao.expiraEmISO);
+      if (!Number.isFinite(expiraEm)) return;
+      const restante = expiraEm - Date.now();
+      if (restante <= 0) {
+        APP.dadosDejemFt.relacaoFechamento = null;
+        APP.dadosDejemFt.ultimoFechamento = null;
+        renderizarDejemFt();
+        return;
+      }
+      APP.dejemFtExpiracaoTimer = setTimeout(function() {
+        APP.dejemFtExpiracaoTimer = null;
+        if (APP.dadosDejemFt) {
+          APP.dadosDejemFt.relacaoFechamento = null;
+          APP.dadosDejemFt.ultimoFechamento = null;
+        }
+        renderizarDejemFt();
+      }, Math.min(restante + 1000, 2147483000));
+    }
+
+
+    function montarTotaisDejemFt(totais) {
+      return '<section class="dejem-panel"><div class="dejem-panel-head"><div><h3>Quantidade de escalas por policial</h3><p>Ordem hierárquica do Cadastro Geral. Os totais contabilizam policiais confirmados em equipes válidas após o fechamento do ciclo.</p></div></div>' +
+        '<div class="dejem-table-wrap"><table class="dejem-table"><thead><tr><th>POLICIAL</th><th>PEL</th><th>MÊS ATUAL</th><th>TOTAL DO ANO</th></tr></thead><tbody>' +
+        (totais || []).map(function(item) { return '<tr><td>' + escapar([item.postoGrad,item.re,item.nomeGuerra].filter(Boolean).join(' ')) + '</td><td>' + escapar(item.pelotao || 'PEL NÃO INFORMADO') + '</td><td class="' + classeTotalDejemFt(item.mesAtual) + '">' + Number(item.mesAtual || 0) + '</td><td class="' + classeTotalDejemFt(item.totalAno) + '">' + Number(item.totalAno || 0) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></section>';
+    }
+
+
+    function classeTotalDejemFt(valor) {
+      const numero = Number(valor || 0);
+      if (!numero) return 'dejem-total-zero';
+      if (numero >= 3) return 'dejem-total-high';
+      return 'dejem-total-low';
+    }
+
+
+    function alterarLiberacaoDejemFt(){
+      const d=APP.dadosDejemFt;if(!d||!d.gestorLiberacao)return;
+      const proximo=!d.liberada;
+      confirmarToastFt('DEJEM FT',proximo?'Liberar o acesso para as modalidades TÁTICO, DUQUE e ROCAM?':'Restringir novamente a DEJEM FT ao Gestor?',{confirmar:proximo?'LIBERAR':'RESTRINGIR',cancelar:'VOLTAR'}).then(ok=>{
+        if(!ok)return;
+        chamarApi('liberar_dejem_ft',{liberada:proximo}).then(r=>{
+          if(!r||!r.ok)throw Error(r?.erro||'Não foi possível alterar o acesso.');
+          mostrarToastFt('DEJEM FT',r.dados?.mensagem||'Acesso atualizado.');carregarDejemFt();
+        }).catch(e=>mostrarToastFt('DEJEM FT',e.message||String(e),'erro'));
+      });
+    }
+
     function capacidadesVistoriaCopCliente() {
       const perfil = normalizarTexto((APP.usuario && APP.usuario.perfilAcesso) || '').replace(/\s+/g, '_');
       const gestor = ['GESTOR','GESTOR_TEC_FT','GESTOR_TECNICO_FT','GESTOR_FT','ADM_GERAL','ADMINISTRADOR_GERAL','ACESSO_TOTAL'].indexOf(perfil) !== -1;
@@ -14517,11 +14842,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(!s.omitidos.includes(id))s.omitidos.push(id);
         for(const k of [...grupos6(),'folgas','alteracoesTatico','alteracoesRocam']){
           const gerada=s.gerados[k]?.[id];
-          f[k]=String(f[k]||'').split('\n').filter(v=>v!==gerada&&(k.startsWith('alteracoes')||id6(achar6(v))!==id)).join('\n');
+          f[k]=String(f[k]||'').split('\n').filter(v=>{
+            if(v===gerada)return false;
+            if(k.startsWith('alteracoes'))return !(s.alteracoesManuais?.[id] && id6(achar6(v))===id && /FOLGA|\bFM\b|\bFF\b|\bFC\b/i.test(v));
+            return id6(achar6(v))!==id;
+          }).join('\n');
           const el=editor.querySelector('[data-field="'+k+'"]');if(el)el.value=f[k];
           if(s.gerados[k])delete s.gerados[k][id];
         }
         f.folgasManuais=f.folgasManuais.filter(m=>chaveRE(m.re)!==id);
+        if(s.alteracoesManuais)delete s.alteracoesManuais[id];
         pedidos12.delete(id);fixos6.delete(id);
         if(adm6(impedimentos.get(id)))impedimentos.delete(id);
         const ul=editor.querySelector('#manuais12');
@@ -14741,7 +15071,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const func=norm5(p.funcao),rocam=/ROCAM/.test(func)||(!/TATICO|FORCA TATICA|\bFT\b/.test(func)&&/ROCAM/.test(norm5(p.modalidade)));
           const campo=rocam?'alteracoesRocam':'alteracoesTatico';
           const texto=m?.padrao||texto6(r);
-          if(livres[campo].some(v=>v.includes(p.re)&&/Folga (Mensal|Flagrante)/i.test(v)))continue;
+          // Ao editar uma alteração, o elaborador passa a controlar esse lançamento.
+          // A opção fica no rascunho e evita recriação no campo de origem.
+          if(s.alteracoesManuais?.[id])continue;
+          if(['alteracoesTatico','alteracoesRocam'].some(c=>livres[c].some(v=>id6(achar6(v))===id && /Folga (Mensal|Flagrante)/i.test(v))))continue;
           if(texto)gerados[campo][id]=texto;
         }
         for(const k of campos){
@@ -14858,7 +15191,18 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         ${section('Cursos e estágios',`<div class="elab-grid">${textArea('cursos','Tipo/nome do curso, policial, início e término',formData.cursos,true,5)}</div><div class="elab-note">O policial é considerado empenhado até o término do curso. No dia seguinte, deve ser destinado a outro campo da escala.</div>`)}
         ${section('Conferência e Alterações',`<output id="conferencia9">${esc(formData.conferencia||'Confira o cadastro do comandante e a seleção em Assinaturas.')}</output>`)}
         <div class="state-card" style="margin-top:12px"><strong>Fontes consultadas</strong><p>${esc((formData.fontes||[]).join(' · '))}</p>${(formData.alertas||[]).length?'<strong>Conferir</strong><ul>'+formData.alertas.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Sem alertas automáticos registrados.</p>'}</div>`;
-        editor.querySelectorAll('[data-field]').forEach(el=>el.addEventListener('input',()=>{formData[el.dataset.field]=el.value;}));
+        editor.querySelectorAll('[data-field]').forEach(el=>el.addEventListener('input',()=>{
+          const campo=el.dataset.field;
+          if(['alteracoesTatico','alteracoesRocam'].includes(campo)){
+            const controle=formData.controle6;
+            controle.alteracoesManuais??={};
+            for(const [id,linha] of Object.entries(controle.gerados?.[campo]||{})){
+              const pm=porRE(id);
+              if(pm && /(^| )DUQUE( |$)/.test(norm5(pm.modalidade)) && !linhas6(el.value).includes(linha)) controle.alteracoesManuais[id]=true;
+            }
+          }
+          formData[campo]=el.value;
+        }));
         editor.querySelectorAll('[data-adm-start],[data-adm-end]').forEach(el=>el.addEventListener('change',syncAdminFields));
         editor.querySelectorAll('[data-op-team] input,[data-op-team] select').forEach(el=>el.addEventListener('change',syncOperationalTeams));
         editor.querySelectorAll('[data-op-team] input').forEach(el=>el.addEventListener('input',syncOperationalTeams));
