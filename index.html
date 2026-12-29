@@ -14440,7 +14440,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           emCurso8=true;editor.inert=true;btnLoad.disabled=btnSave.disabled=btnPdf.disabled=dataEl.disabled=true;
           try{
             const efeito=ev&&!ev.cancelada?'O lançamento será retirado do Controle de Folgas e o saldo será recalculado.':'Não há baixa identificada no Controle de Folgas. Nenhum crédito será criado.';
-            const ok=await confirmarToastFt('RETIRAR '+tipo+'?',fullName(porRE(id))+' · '+labelDate(f.data)+'\n\n'+efeito+(ped?' O pedido aprovado vinculado também será cancelado.':'')+(continuar?'\n\nConfirmar a retirada e o novo empenho?':'\n\nConfirmar a retirada?'),{confirmar:'RETIRAR '+tipo,cancelar:'MANTER FOLGA'});
+            const ok=await confirmarToastFt('RETIRAR '+tipo+'?',fullName(porRE(id))+' · '+labelDate(f.data)+'\n\n'+efeito+(ped?' O pedido aprovado vinculado também será cancelado.':'')+' Se houver urgência na resenha, somente o Gestor poderá cancelá-la.'+(continuar?'\n\nConfirmar a retirada e o novo empenho?':'\n\nConfirmar a retirada?'),{confirmar:'RETIRAR '+tipo,cancelar:'MANTER FOLGA'});
             if(!ok||!vigente())return;
             const resp=await chamarApi('folga_escala_r8',{operacao:'retirar',tipo,re:id,data:f.data,evento:ev&&!ev.cancelada?ev.id:'',pedido:ped?.id||'',estado:ped?.estado||''},{semCache:true});
             const retorno=resp?.dados?.controle8;
@@ -14448,7 +14448,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             if(!vigente())return;
             controle8.set(id,retorno);
             if(retorno.id){f.controle6.estornos12??={};f.controle6.estornos12[id]=retorno.id;}
-            mostrarToastFt(tipo+' RETIRADA',fullName(porRE(id))+(retorno.semBaixa?' · Não havia crédito baixado.':' · Saldo recalculado.'),'sucesso');
+            mostrarToastFt(tipo+' RETIRADA',fullName(porRE(id))+(retorno.semBaixa?' · Não havia crédito baixado.':' · Saldo recalculado.')+(retorno.urgenciaCancelada?' · Urgência cancelada na resenha.':''),'sucesso');
           }catch(e){
             if(vigente())mostrarToastFt('RETIRADA NÃO CONFIRMADA',e.message+' Confira o Controle de Folgas e recarregue a escala antes de repetir.','erro');
             return;
