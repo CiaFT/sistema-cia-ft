@@ -14852,9 +14852,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         return '';
       }
       let registros6=[],servico6,admDia6,fixos6;
-      async function fontes6(data){
-        const lista=[],pels=new Set(),pes=data.efetivo||[];
-        for(const r of asArray(data.resenhas?.dados?.resenhas)){
+      function extrairFolgasResenha26(res,pes){
+        const lista=[],pels=new Set();
+        for(const r of asArray(res)){
           const payload=parsePayload(r),pel=pel6(r.cabecalho?.pelotao||r.pelotao||payload.pelotao);
           if(pel)pels.add(pel);
           const grupos=new Map();
@@ -14875,6 +14875,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             lista.push({p,tipo,ini,fim,dia,bopm:g.BOPM,nat:g.NATUREZA||g['NATUREZA DA OCORRENCIA']});
           }
         }
+        return {lista,pels};
+      }
+      async function fontes6(data){
+        const {lista,pels}=extrairFolgasResenha26(data.resenhas?.dados?.resenhas,data.efetivo||[]);
         if(!Array.isArray(data.controle8))throw Error('Atualize a API da escala para a R8 antes de carregar os dados.');
         registros6=lista;
         servico6=pels.size?[...pels]:[pel6(pelEmServicoDejemRocam(data.data))];
@@ -15325,10 +15329,149 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         editor.querySelectorAll('[data-remove-depo]').forEach(b=>b.onclick=()=>{formData.depoimentos.splice(Number(b.dataset.removeDepo),1);formData.depoimento=formData.depoimentos.map(x=>x.texto).join('\n');renderEditor();});
         btnSave.disabled=false;btnPdf.disabled=false;
       }
-      function createForm(data,extra){
+      function importarResenhas26(res){
+        const team={FT:[],ROCAM:[]},chaves={FT:[],ROCAM:[]},absenceItems=[],folgaItems=[],alerts=[];
+        res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].map(prefixoOperacionalEscala).join(' / ').replace(/ \/ $/,''):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)&&(t!=='ROCAM'||!/(moto|viatura|vtr|prefixo)/i.test(f))),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';chaves[t].push(String(r.cabecalho?.id||'')+'|'+k);team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
+        return {team,chaves,absenceItems,folgaItems,alerts};
+      }
+      // R26: conciliar somente os campos efetivamente retificados na fonte.
+      function conciliarEquipe26(anterior,nova,salva,kind,conflitos,rotulo){
+        const norm=v=>normalizarTexto(String(v??'')).trim();
+        const igual=(a,b)=>norm(a)===norm(b);
+        const assinatura=t=>t?JSON.stringify([norm(t.modalidade),norm(t.viaturas),t.membros.filter(m=>m.policial).map(m=>[norm(m.funcao),norm(m.policial)])]):'';
+        if(assinatura(anterior)===assinatura(nova))return salva;
+        if(!nova){
+          if(salva&&(assinatura(salva)!==assinatura(anterior)||salva.operacoes?.length))conflitos.push(rotulo+': equipe retirada da resenha; tinha ajustes locais.');
+          return null;
+        }
+        if(!anterior){
+          if(salva&&assinatura(salva)!==assinatura(nova))conflitos.push(rotulo+': nova equipe coincide com equipe salva.');
+          return {...nova,operacoes:salva?.operacoes||[],horario:salva?.horario||nova.horario};
+        }
+        if(!salva){
+          conflitos.push(rotulo+': equipe retificada havia sido retirada manualmente.');
+          return nova;
+        }
+        const t={...salva,membros:salva.membros.slice()};
+        for(const k of ['modalidade','viaturas']){
+          if(igual(anterior[k],nova[k]))continue;
+          if(!igual(salva[k],anterior[k])&&!igual(salva[k],nova[k]))conflitos.push(rotulo+': '+(k==='viaturas'?'prefixo':'modalidade')+' editado também no rascunho.');
+          t[k]=nova[k];
+        }
+        // Comparar posições por função e ocorrência (ex.: dois auxiliares).
+        const slots=ms=>{const out=new Map(),count={};for(const m of ms){const k=norm(m.funcao);count[k]=(count[k]||0)+1;out.set(k+'|'+count[k],m);}return out;};
+        const a=slots(anterior.membros),n=slots(nova.membros),v=slots(salva.membros);
+        for(const key of new Set([...a.keys(),...n.keys()])){
+          const old=a.get(key),next=n.get(key),local=v.get(key);
+          if(igual(old?.policial,next?.policial))continue;
+          if(!igual(local?.policial,old?.policial)&&!igual(local?.policial,next?.policial))conflitos.push(rotulo+': '+(next?.funcao||old?.funcao)+' editado também no rascunho.');
+          if(next)v.set(key,next);else v.delete(key);
+        }
+        // Ordem da versão aprovada, mantendo funções exclusivamente manuais.
+        t.membros=[...new Set([...n.keys(),...v.keys()])].filter(k=>v.has(k)).map(k=>v.get(k));
+        return t;
+      }
+      function textoEquipes26(teams,kind){
+        return teams.flatMap((t,i)=>[...(t.operacoes||[]),
+          (kind==='ROCAM'?'ROCAM':t.modalidade.toUpperCase())+' — EQUIPE '+(i+1)+' — '+t.viaturas,
+          ...t.membros.map(m=>m.funcao+' | '+m.policial)]).join('\n');
+      }
+      async function conciliarResenha26(data,res,saved){
+        if(data.rascunho&&!Array.isArray(data.retificacoes26))throw Error('Atualize a API FT para a R26 antes de recuperar o rascunho.');
+        const ret=asArray(data.retificacoes26);
+        const versoes={...(saved.resenhaVersoes26||{})},referencias={...(saved.resenhaReferencias26||{})};
+        const idsRet=new Set(ret.map(x=>String(x.id)));
+        // Se o rascunho legado antecede uma edição ainda pendente, não marque
+        // essa revisão como aplicada. A aprovação deverá disparar a conciliação.
+        for(const r of res){
+          const c=r.cabecalho||{},id=String(c.id||'');
+          if(!id||idsRet.has(id))continue;
+          const n=Number(c.numeroEdicoes||0);
+          if(!data.rascunho||n===0||normalizarTexto(c.status)==='APROVADA')versoes[id]=n;
+          else if(!Object.prototype.hasOwnProperty.call(versoes,id))referencias[id]??=data.rascunho.revisao;
+        }
+        if(!ret.length){formData.resenhaVersoes26=versoes;formData.resenhaReferencias26=referencias;return '';}
+        const porId=new Map(ret.map(x=>[String(x.id),x.anterior]));
+        const desconhecidas=ret.filter(x=>!x.anterior);
+        if(desconhecidas.length)throw Error('A resenha foi retificada, mas o histórico anterior não pôde ser recuperado. O rascunho foi preservado. Confira a API e a aba RESENHAS_APP_REVISOES antes de continuar.');
+        const antigas=res.map(r=>porId.get(String(r.cabecalho?.id))||r);
+        const base=importarResenhas26(antigas),atual=importarResenhas26(res);
+        const conflitos=[],mudancas=[],planos={};
+        for(const [kind,campo,horarioCampo] of [['FT','tatico','horarioTatico'],['ROCAM','rocam','horarioRocam']]){
+          const hr=formData[horarioCampo];
+          const a=parseOperationalTeams(base.team[kind].join('\n'),kind,hr);
+          const n=parseOperationalTeams(atual.team[kind].join('\n'),kind,hr);
+          const v=parseOperationalTeams(formData[campo],kind,hr);
+          v.forEach((t,i)=>{t.horario=formData.horas7?.[kind]?.[i]||t.horario;});
+          const ka=base.chaves[kind],kn=atual.chaves[kind];
+          if(JSON.stringify(a)===JSON.stringify(n)&&JSON.stringify(ka)===JSON.stringify(kn))continue;
+          const equipes=[],indices=new Map(ka.map((k,i)=>[k,i]));
+          // Vincular a equipe pelo ID da resenha e grupo, mesmo quando a
+          // retificação acrescentou ou retirou grupos.
+          if(v.length<a.length)conflitos.push(kind+': quantidade de equipes salva difere da resenha anterior.');
+          for(let i=0;i<kn.length;i++){
+            const j=indices.get(kn[i]);
+            const t=conciliarEquipe26(j==null?null:a[j],n[i],j==null?null:v[j],kind,conflitos,kind+' '+romanOperational(i));
+            if(t)equipes.push(t);
+          }
+          for(let j=0;j<ka.length;j++)if(!kn.includes(ka[j]))conciliarEquipe26(a[j],null,v[j],kind,conflitos,kind+' '+romanOperational(j));
+          // Equipes extras criadas no próprio rascunho permanecem.
+          equipes.push(...v.slice(a.length));
+          planos[kind]={campo,horarioCampo,equipes};mudancas.push(kind==='FT'?'equipes de Força Tática':'equipes de ROCAM');
+        }
+        const mapaFolgas=rs=>new Map(extrairFolgasResenha26(rs,police).lista.map(r=>[id6(r.p),r]));
+        const antes=mapaFolgas(antigas),depois=mapaFolgas(res);
+        const dadosFolga=r=>r?JSON.stringify([r.tipo,r.ini,r.fim,r.dia,r.bopm,r.nat]):'';
+        const mudFolgas=[...new Set([...antes.keys(),...depois.keys()])].filter(id=>dadosFolga(antes.get(id))!==dadosFolga(depois.get(id)));
+        if(mudFolgas.length)mudancas.push('folgas da resenha ('+mudFolgas.length+')');
+        if(conflitos.length){
+          const ok=await confirmarToastFt('RESENHA RETIFICADA E APROVADA','Há alterações da resenha que coincidem com ajustes manuais do rascunho. Aplicar a versão aprovada nestes pontos? Os demais dados serão preservados.\n\n'+conflitos.join('\n'),{confirmar:'ATUALIZAR RESENHA',cancelar:'VOLTAR'});
+          if(!ok)throw Error('Atualização cancelada. O rascunho permanece salvo. Carregue os dados novamente para conferir a retificação.');
+        }
+        for(const [kind,p] of Object.entries(planos)){
+          formData[p.campo]=textoEquipes26(p.equipes,kind);
+          formData.horas7??={};
+          formData.horas7[kind]=p.equipes.map(t=>t.horario);
+          if(p.equipes.length)formData[p.horarioCampo]=p.equipes[0].horario;
+        }
+        const controle=formData.controle6;
+        // Não cancelar, estornar ou recriar créditos de folga aqui. Os registros
+        // confirmados continuam sendo conciliados pelo fluxo original do Controle.
+        if(controle){
+          const manuais=new Set(asArray(formData.folgasManuais).map(id6));
+          for(const id of mudFolgas){
+            const ativo=asArray(data.controle8).find(e=>!e.cancelada&&id6(e)===id),pedido=asArray(data.pedidos12).find(e=>id6(e)===id);
+            if(ativo||pedido){
+              formData.pendenciasResenha26??={};
+              formData.pendenciasResenha26[id]={controle:ativo?.id||'',pedido:pedido?.id||'',nome:fullName(porRE(id)),antes:antes.get(id)?.tipo||'sem folga na resenha',depois:depois.get(id)?.tipo||'sem folga na resenha'};
+              continue;
+            }
+            if(manuais.has(id))continue;
+            controle.omitidos=asArray(controle.omitidos).filter(x=>x!==id);
+            const a=antes.get(id),n=depois.get(id);
+            const antigo=texto6(a||{}),novo=texto6(n||{});
+            // A geração normal retira as linhas automáticas antigas. Se o
+            // elaborador DUQUE moveu a linha intacta, preserve o campo escolhido.
+            if(antigo&&controle.alteracoesManuais?.[id]){
+              for(const k of ['alteracoesTatico','alteracoesRocam']){
+                const linhas=String(formData[k]||'').split('\n');
+                if(linhas.includes(antigo))formData[k]=linhas.map(v=>v===antigo?novo:v).filter(Boolean).join('\n');
+              }
+              if(!novo)delete controle.alteracoesManuais[id];
+            }
+            if(a){
+              const ident=fullName(a.p),gerada=controle.gerados?.folgas?.[id];
+              formData.folgas=String(formData.folgas||'').split('\n').filter(l=>l!==ident||l===gerada).join('\n');
+            }
+          }
+        }
+        for(const r of ret){versoes[String(r.id)]=r.numeroEdicoes;delete referencias[String(r.id)];}
+        formData.resenhaVersoes26=versoes;formData.resenhaReferencias26=referencias;
+        return mudancas.length?'Resenha retificada e aprovada: '+mudancas.join('; ')+' atualizadas. Confira as pendências e salve o rascunho.':'Retificação aprovada conferida. Nenhuma mudança operacional ou de folga identificada.';
+      }
+      async function createForm(data,extra){
         police=asArray(data.efetivo).slice().sort(ordenarConsultaEfetivoHierarquiaReal);
-        const res=extra?.resenhas?.dados?.resenhas||[],team={FT:[],ROCAM:[]},absenceItems=[],folgaItems=[],alerts=[];
-        res.forEach(r=>{const payload=parsePayload(r),items=asArray(r.itens?.length?r.itens:payload.itens);const groups=new Map();items.forEach(i=>{if(['FT','ROCAM'].includes(String(i.tipo||''))){const k=i.tipo+'|'+String(i.grupo||'1'),g=groups.get(k)||{};g[String(i.campo||'')]=i.valor||i.valorTecnico||'';groups.set(k,g);}if(i.tipo==='AFASTAMENTO'&&i.campo==='Policial')absenceItems.push(i.valor||'');if(i.tipo==='FOLGA_DISPENSA'&&i.campo==='Policial')folgaItems.push(i.valor||'');});groups.forEach((g,k)=>{const t=k.split('|')[0],getField=(...keys)=>{for(const key of keys){const nk=normalizarTexto(key);const hit=Object.entries(g).find(([f,v])=>v&&normalizarTexto(f)===nk)||Object.entries(g).find(([f,v])=>v&&normalizarTexto(f).includes(nk));if(hit)return String(hit[1]);}return '';},vtr=t==='ROCAM'?[getField('Moto do encarregado','Moto encarregado'),getField('Moto do auxiliar','Moto auxiliar')].map(prefixoOperacionalEscala).join(' / ').replace(/ \/ $/,''):prefixoOperacionalEscala(getField('Viatura','VTR','Prefixo da VTR')),slots=Object.entries(g).filter(([f,v])=>v&&/policial|comandante|encarregado|motorista|auxiliar/i.test(f)&&(t!=='ROCAM'||!/(moto|viatura|vtr|prefixo)/i.test(f))),members=slots.map(([f,v])=>({funcao:f,valor:String(v)}));if(!members.length&&g['Policial'])members.push({funcao:'Policial',valor:String(g['Policial'])});if(!members.length)return;const temSgt=members.some(m=>/Sgt|Subten/i.test(m.valor)),temOficial=members.some(m=>/Cap PM|Ten PM/i.test(m.valor));const titulo=t==='FT'?(members.length>=3&&(temSgt||temOficial)?'POLICIAMENTO DE FORÇA TÁTICA':members.length===2?'RONDA DE APOIO':'EQUIPE FT'): 'POLICIAMENTO DE ROCAM';team[t].push(`${titulo} — EQUIPE ${k.split('|')[1]} — ${vtr}`);members.forEach(m=>{let func=m.funcao.replace(/\d/g,'').trim();if(t==='FT'&&titulo==='POLICIAMENTO DE FORÇA TÁTICA'&&/comandante|encarregado/i.test(func))func='Comandante';if(t==='FT'&&titulo==='RONDA DE APOIO'&&/comandante|encarregado/i.test(func))func='Encarregado';if(t==='ROCAM'&&/comandante|encarregado/i.test(func))func=temSgt?'Comandante':'Encarregado';team[t].push(`${func} | ${m.valor}`);});});});
+        const res=extra?.resenhas?.dados?.resenhas||[],{team,absenceItems,folgaItems,alerts}=importarResenhas26(res);
         const dia=new Date(data.data+'T12:00:00Z').getUTCDay(),keys=['dom','seg','ter','qua','qui','sex','sab'],dkey=keys[dia];
         const adm=asArray(data.escalaAdm).map(x=>`${x.funcao||'ADM'} | ${x.postoGrad||''} ${x.re||''} ${x.nomeGuerra||''} | ${x[dkey]||'sem lançamento'}`).join('\n');
         const allAbs=asArray(extra?.afastamentos?.afastamentos);const byRe=new Map(police.map(p=>[String(p.re).replace(/\D/g,''),p])),byReBase=new Map(police.map(p=>[chaveRE(p.re),p]));const unique=new Set(),lic=[],btl=[];
@@ -15350,6 +15493,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         formData=Object.assign(defaults,saved);formData.data=data.data;formData.operacoesDia=ops;formData.fontes=defaults.fontes;formData.alertas=alerts;delete formData.efetivo;formData.fontes=[...new Set([...asArray(formData.fontes),'Quadro de Efetivo'])];
         if(!parseOperationalTeams(formData.tatico,'FT',formData.horarioTatico).length)formData.tatico=defaults.tatico;
         if(!parseOperationalTeams(formData.rocam,'ROCAM',formData.horarioRocam).length)formData.rocam=defaults.rocam;
+        const aviso26=await conciliarResenha26(data,res,saved);
         if(!String(formData.comando||'').match(/\b\d{5,6}-[\dA-Z]\b/))formData.comando=defaults.comando;
         if(saved.servicoAdm){
           const state=saved.servicoAdm,manual=new Set(Array.isArray(state.manualCells)?state.manualCells.map(Number):[]);state.celulas=Array.isArray(state.celulas)?state.celulas:Array(9).fill('');
@@ -15370,6 +15514,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         iniciarDemais(data,extra,dkey,absenceItems,folgaItems);iniciar8(data);
         for(const id of vigentes10.keys())impedimentos.set(id,'Férias');
         renderEditor();
+        return aviso26;
       }
       async function load(){alerta11.hidden=true;msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
         const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
@@ -15380,7 +15525,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const afast={...(afastRpc||{}),afastamentos:fonteAfast.map(x=>{
           const apiAfast=disposicoesApi.get(reBaseAfast(x.re));return apiAfast?{...x,disposicaoBtl:true}:x;
         }),erro:fonteAfast.length?null:afastRpc?.erro};
-        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
+        cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);const aviso26=await createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}${aviso26?' '+aviso26:''}`;
       }catch(e){msg.textContent=e.message||String(e);}finally{dataEl.disabled=false;btnLoad.disabled=false;}}
       let cia9=null;
       const postos9=[['cap','Cap PM'],['ten','Ten PM'],['sub_sgt','Subten / Sgt PM'],['cb_sd','Cb / Sd PM']];
@@ -15462,6 +15607,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(erro10)avisos.push(erro10);
         for(const aviso of asArray(f.avisosAfast15))avisos.push(aviso);
         for(const aviso of asArray(sourceData?.avisos13))avisos.push(aviso);
+        for(const [id,p] of Object.entries(f.pendenciasResenha26||{})){
+          const ev=controle8.get(id),ped=pedidos12.get(id);
+          if((p.controle&&ev?.id===p.controle&&!ev.cancelada)||(p.pedido&&ped?.id===p.pedido))
+            avisos.push(p.nome+': folga retificada na resenha ('+p.antes+' → '+p.depois+'), mas ainda existe lançamento confirmado no Controle de Folgas ou pedido aprovado. Confira; se necessário, use Retirar folga para estornar com confirmação.');
+          else delete f.pendenciasResenha26[id];
+        }
         for(const a of asArray(f.alertas))if(/^Fonte não consultada:/.test(a)&&!a.includes(erro10||'§')&&!a.includes('Quadro de Efetivo'))avisos.push(a);
         if(pendencias?.length)avisos.push('Dados incompletos: '+pendencias.join(', ')+'. Recarregue a escala.');
         if(avisoLic()&&!erro10)avisos.push(avisoLic());
