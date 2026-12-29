@@ -14129,6 +14129,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         return valores.map(String).join(' | ');
       }
       function registroDisposicaoBtl15(x){
+        if(x&&(x.disposicaoBtl===true||x.disposicao_btl===true))return true;
         const t=norm5(textoRegistroAfastamento15(x));
         return /DISPOSICAO.*\b(BTL|BATALHAO)\b/.test(t);
       }
@@ -14204,7 +14205,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const usados=idsDemaisSelecionados15();
         return String(formData.btalhao||'').split(/\r?\n/).filter(v=>{
           const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-          return !ids.some(id=>usados.has(chaveRE(id))&&ehDisposicaoBtl(id));
+          return !ids.some(id=>usados.has(chaveRE(id)));
         }).join('\n');
       }
       function atualizarCampoBtlVisivel15(){
@@ -14285,7 +14286,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(btl)btl.addEventListener('change',()=>{
           const usados=idsDemaisSelecionados15(),ocultos=String(formData.btalhao||'').split(/\r?\n/).filter(v=>{
             const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-            return ids.some(id=>usados.has(chaveRE(id))&&ehDisposicaoBtl(id));
+            return ids.some(id=>usados.has(chaveRE(id)));
           });
           formData.btalhao=[btl.value, ...ocultos].filter(Boolean).join('\n');
           atualizarDemais();
@@ -15329,7 +15330,13 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       }
       async function load(){alerta11.hidden=true;msg.textContent='Consultando os módulos do App Cia FT…';editor.innerHTML='';dataEl.disabled=true;btnLoad.disabled=true;btnSave.disabled=true;btnPdf.disabled=true;try{
         const data=await chamarApi('dados_elaboracao_escala',{data:dataEl.value},{semCache:true});if(!data?.ok)throw new Error(data?.erro||'Falha ao carregar dados.');
-        const [periodos10,q9,afast,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
+        const [periodos10,q9,afastRpc,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
+        const reBaseAfast=x=>String(x??'').split('-')[0].replace(/\D/g,'').slice(0,6);
+        const apiRowsAfast=asArray(data.dados.afastamentosEscala),disposicoesApi=new Map(apiRowsAfast.filter(x=>x?.disposicaoBtl===true).map(x=>[reBaseAfast(x.re),x]));
+        const fonteAfast=Array.isArray(afastRpc?.afastamentos)?afastRpc.afastamentos:apiRowsAfast;
+        const afast={...(afastRpc||{}),afastamentos:fonteAfast.map(x=>{
+          const apiAfast=disposicoesApi.get(reBaseAfast(x.re));return apiAfast?{...x,disposicaoBtl:true}:x;
+        }),erro:fonteAfast.length?null:afastRpc?.erro};
         cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}`;
       }catch(e){msg.textContent=e.message||String(e);}finally{dataEl.disabled=false;btnLoad.disabled=false;}}
       let cia9=null;
@@ -15394,7 +15401,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const emDemais=new Set(f.demaisV2.listas.flat().map(r=>chaveRE(r.re)).filter(Boolean));
         const btlVisivel=String(f.btalhao||'').split(/\r?\n/).filter(t=>{
           const ids=t.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-          return !ids.some(id=>emDemais.has(chaveRE(id))&&ehDisposicaoBtl(id));
+          return !ids.some(id=>emDemais.has(chaveRE(id)));
         }).join('\n');
         ler(btlVisivel,1,'À disposição do BTL',0);
         ler(f.cursos,3,'Cursos e estágios',1);
@@ -15523,7 +15530,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             const y=1262+i*69;
             cel(x,x2,y,y+23,[g.funcao,g.horario].filter(Boolean).join(' — '),true,true);
             if(g.pessoas.length>2)avisos.push('Demais escalas: '+g.funcao+' tem '+g.pessoas.length+' policiais para duas linhas disponíveis.');
-            g.pessoas.slice(0,2).forEach((p,j)=>cel(x,x2,y+23+j*23,y+46+j*23,p,true));
+            g.pessoas.slice(0,2).forEach((p,j)=>cel(x,x2,y+23+j*23,y+46+j*23,p));
           });
         }
         demais(0,139,824);
