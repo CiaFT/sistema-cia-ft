@@ -12688,6 +12688,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           <div class="dejem-deadline ${cap.prazoEncerrado&&!cap.emergenciaAberta ? 'fechado' : ''}">${prazoTexto}<strong>${d.ciclo.prazoAntecipado ? 'Prazo antecipado' : 'Prazo de inscrições'}: ${escapar(d.ciclo.limiteBR)}</strong></div>
         </section>
         ${cap.somenteConsulta ? '<div class="resenha-edicao-banner" style="margin:12px 0;padding:12px 14px;border:1px solid #cbd5e1;background:#f1f5f9;border-radius:12px;color:#334155"><strong>AUXILIAR ADMINISTRATIVO — CONSULTA E FECHAMENTO</strong><br>Este perfil pode consultar a escala, fechar após o encerramento das inscrições e emitir os relatórios. Inscrições continuam restritas às modalidades TÁTICO, ROCAM e DUQUE.</div>' : ''}
+        ${!d.liberada && !d.gestorLiberacao ? '<div class="resenha-edicao-banner" style="margin:12px 0;padding:12px 14px;border:1px solid #d8c38a;background:#fff8e5;border-radius:12px;color:#5b4a1b"><strong>DEJEM FT — AGUARDANDO LIBERAÇÃO OFICIAL</strong><br>Esta é uma prévia para conferência. Inscrições e cancelamentos permanecem desativados até a liberação pelo Gestor.</div>' : ''}
         ${d.gestorLiberacao ? `<div class="dejem-close"><h3>Acesso à DEJEM FT: ${d.liberada?'LIBERADO':'RESTRITO AO GESTOR'}</h3>${d.previa?'<p>Prévia de testes: inscrições e ciclos ficam separados dos dados oficiais que serão criados após a liberação.</p>':''}<button type="button" onclick="alterarLiberacaoDejemFt()">${d.liberada?'RESTRINGIR ACESSO':'LIBERAR PARA O EFETIVO AUTORIZADO'}</button></div>` : ''}
         <div class="dejem-days">${(d.dias || []).map(function(dia) { return montarDiaDejemFt(dia, d); }).join('')}</div>
         ${montarFechamentoDejemFt(d)}
@@ -14170,7 +14171,19 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         for(const x of formData.folgasManuais)if(x.re)m.set(chaveRE(x.re),'Folga');
         for(const s of editor.querySelectorAll('[data-op-pol],[data-op-pol0],[data-op-pol1]'))if(s.value)m.set(chaveRE(s.value),'Equipe operacional');
         formData.demaisV2.anteriores.forEach(t=>marcarTexto(m,t,'Texto anterior'));
+        // “À disposição do Batalhão” representa disponibilidade, não afastamento.
+        // Só é liberado quem estiver explicitamente classificado nessa condição.
+        for(const p of police)if(ehDisposicaoBtl(p.re))m.delete(chaveRE(p.re));
         return m;
+      }
+      function ehDisposicaoBtl(re){
+        const id=chaveRE(re);if(!id)return false;
+        if(Object.prototype.hasOwnProperty.call(formData.autoBtl15||{},id))return true;
+        const linhas=String(formData.btalhao||'').split(/\r?\n/);
+        return linhas.some(v=>{
+          const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
+          return ids.some(x=>chaveRE(x)===id)&&/DISPOSI[CÇ][AÃ]O.*\b(BTL|BATALH[AÃ]O)\b/i.test(v);
+        });
       }
       function atualizarDemais(){
         const d=formData.demaisV2,fora=ocupados(),usados=new Set();
@@ -14205,8 +14218,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
             const erro=re&&(motivo(re)||(!porRE(re)?'Fora do efetivo':''));
             if(erro)conflito=true;
             const opts=police.map(p=>{
-              const id=chaveRE(p.re),bloq=motivo(id),troca=adm6(bloq)&&!outros.has(id)&&!vigentes10.has(id);
-              return `<option value="${esc(p.re)}" ${id===re?'selected':''} ${bloq&&!troca?'disabled':''}>${esc(fullName(p))}${troca?' — retirar folga ao escalar':bloq?' — '+esc(bloq):''}</option>`;
+              const id=chaveRE(p.re),bloq=motivo(id),troca=adm6(bloq)&&!outros.has(id)&&!vigentes10.has(id),dispBtl=ehDisposicaoBtl(id)&&bloq==='À disposição';
+              return `<option value="${esc(p.re)}" ${id===re?'selected':''} ${bloq&&!troca&&!dispBtl?'disabled':''}>${esc(fullName(p))}${dispBtl?' — à disposição do Batalhão':troca?' — retirar folga ao escalar':bloq?' — '+esc(bloq):''}</option>`;
             }).join('');
             return `<div class="mais-linha" data-ix="${j}"><label>Policial<select data-item="re" ${pendencias.length?'disabled':''}><option value="">Selecionar policial</option>${re&&!porRE(re)?'<option selected disabled>'+esc(r.re)+'</option>':''}${opts}</select></label><label>Função<input data-item="funcao" value="${esc(r.funcao)}" placeholder="Descrição da função"></label><label>Horário<input data-item="horario" value="${esc(r.horario)}" placeholder="Ex.: 08h00 às 18h00"></label><button type="button" class="btn-page" data-tirar>Remover</button>${erro?'<strong role="alert">'+esc(erro)+' — substitua ou remova o policial.</strong>':''}</div>`;
           }).join('')||'<p class="elab-note">Nenhum policial selecionado.</p>';
@@ -15342,7 +15355,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         for(const [k,titulo] of Object.entries(circ6))ler(f['folgas_'+k],2,'Folgas · '+titulo);
         f.licR4.forEach((r,j)=>identificar(r.nome,1,'Licenças e afastamentos · linha '+(j+1)+' · '+r.tipo));
-        ler(f.btalhao,1,'À disposição do BTL',0);
+        const emDemais=new Set(f.demaisV2.listas.flat().map(r=>chaveRE(r.re)).filter(Boolean));
+        const btlVisivel=String(f.btalhao||'').split(/\r?\n/).filter(t=>{
+          const ids=t.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
+          return !ids.some(id=>emDemais.has(chaveRE(id))&&ehDisposicaoBtl(id));
+        }).join('\n');
+        ler(btlVisivel,1,'À disposição do BTL',0);
         ler(f.cursos,3,'Cursos e estágios',1);
         const n=[0,0,0,0,reg.size];
         for(const [id,locais] of reg){
@@ -15426,8 +15444,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
               cel(824,1513,y,y+23,nota,false,true);top+=23;
             }
             const motos=t.viaturas.split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);
-            if(t.membros.length>(ft?(nota?4:5):3))avisos.push('Equipe '+kind+' '+(i+1)+' excede as linhas da matriz.');
-            t.membros.forEach((m,j)=>{
+            const membrosVisiveis=t.membros.filter(m=>String(m.policial||'').trim());
+            if(membrosVisiveis.length>(ft?(nota?4:5):3))avisos.push('Equipe '+kind+' '+(i+1)+' excede as linhas da matriz.');
+            membrosVisiveis.forEach((m,j)=>{
               const yy=top+j*23;
               if(!ft)cel(824,960,yy,yy+23,motos[j],false,true);
               cel(ft?272:960,ft?403:1096,yy,yy+23,m.funcao);
@@ -15450,8 +15469,29 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           if(rows.length>n)avisos.push(rotulo+': '+rows.length+' linhas para '+n+' espaços.');
           rows.forEach((v,i)=>cel(x,x2,y+i*23.05,y+(i+1)*23.05,v,true));
         }
-        linhas('demaisEsqEsq',139,824,1262,6,'Demais escalas à esquerda');
-        linhas('demaisEsqDir',824,1513,1262,6,'Demais escalas à direita');
+        function demais(lado,x,x2){
+          const d=formData.demaisV2||{listas:[[],[]],anteriores:[]},lista=d.listas?.[lado]||[],grupos=[];
+          const adicionar=(funcao,horario,policial)=>{
+            funcao=String(funcao||'').trim();horario=String(horario||'').trim();policial=String(policial||'').trim();
+            if(!funcao&&!horario&&!policial)return;
+            let g=grupos.find(v=>norm5(v.funcao)===norm5(funcao)&&norm5(v.horario)===norm5(horario));
+            if(!g){g={funcao,horario,pessoas:[]};grupos.push(g);}if(policial)g.pessoas.push(policial);
+          };
+          lista.filter(r=>r.re).forEach(r=>adicionar(r.funcao,r.horario,fullName(porRE(r.re))||r.re));
+          // Mantém legíveis dados de rascunhos antigos até sua edição.
+          for(const raw of String(d.anteriores?.[lado]||'').split(/\r?\n/).filter(Boolean)){
+            const a=raw.split(/\s*\|\s*/);adicionar(a[0]||'Escala',a[2]||'',a[1]||raw);
+          }
+          if(grupos.length>2)avisos.push('Demais escalas '+(lado?'à direita':'à esquerda')+': há '+grupos.length+' tipos para dois blocos disponíveis na matriz.');
+          grupos.slice(0,2).forEach((g,i)=>{
+            const y=1262+i*69;
+            cel(x,x2,y,y+23,[g.funcao,g.horario].filter(Boolean).join(' — '),true,true);
+            if(g.pessoas.length>2)avisos.push('Demais escalas: '+g.funcao+' tem '+g.pessoas.length+' policiais para duas linhas disponíveis.');
+            g.pessoas.slice(0,2).forEach((p,j)=>cel(x,x2,y+23+j*23,y+46+j*23,p,true));
+          });
+        }
+        demais(0,139,824);
+        demais(1,824,1513);
         linhas('osTatico',139,824,1423,8,'Ordens de Serviço FT');
         linhas('osRocam',824,1513,1423,8,'Ordens de Serviço ROCAM');
         linhas('depoimento',139,824,1630,6,'Depoimentos');
@@ -15485,7 +15525,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
-        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1768*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
+        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1837*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
         win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.1 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
