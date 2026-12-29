@@ -14404,11 +14404,18 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
         const totais=[g.op4.length,g.op2.length,g.res4.length,g.res2.length,g.bx.length+g.pb.length,vLinhas.length];
         const xs=[139,272,403,537,672,824,960,1096,1231,1377,1513],itens=[],excesso=[];
+        const ctxVtr=document.createElement('canvas').getContext('2d');
         function celula(x,f,y,valor){
           const largura=f-x-8,txt=String(valor);
           const size=Math.min(17,largura/(Math.max(1,txt.length)*.65));
           if(size<11)excesso.push(txt);
-          itens.push(`<text x="${(x+f)/2}" y="${y+16.7}" font-size="${size}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" fill="#111" ${txt.length*12>largura?'textLength="'+largura+'" lengthAdjust="spacingAndGlyphs"':''}>${esc(txt)}</text>`);
+          ctxVtr.font=`bold ${size}px Arial, sans-serif`;
+          ctxVtr.textAlign='center';ctxVtr.textBaseline='alphabetic';
+          const m=ctxVtr.measureText(txt),comprimir=txt.length*12>largura;
+          const escalaX=comprimir&&m.width>0?largura/m.width:1;
+          const centroX=(x+f)/2+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2*escalaX;
+          const centroY=y+23/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+          itens.push(`<text x="${centroX}" y="${centroY}" font-size="${size}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" fill="#111" ${comprimir?'textLength="'+largura+'" lengthAdjust="spacingAndGlyphs"':''}>${esc(txt)}</text>`);
         }
         for(const [key,inicio,colunas,y,linhas] of [['desc',1,4,1746,2],['pb',6,4,1746,2],['res4',1,3,1815,5],['res2',4,4,1815,5],['ver2',8,1,1815,5],['ver4',9,1,1815,5]]){
           g[key].forEach((prefixo,i)=>{
@@ -14419,7 +14426,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         [[272,338],[470,537],[672,740],[892,960],[1096,1164],[1377,1513]].forEach(([a,b],i)=>celula(a,b,1930,totais[i]));
         const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="138 1722 1376 232" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%" role="img" aria-label="Quadro de viaturas: ${totais[5]} no total">${itens.join('')}</svg>`;
-        return {svg,excesso,g,totais,resultado,avisosEquipe,problemas};
+        const svgPdf=svg.replace('viewBox="138 1722 1376 232"','viewBox="0 0 1654 2339"').replace('width:100%;height:100%','width:100%;height:100%;pointer-events:none');
+        return {svg,svgPdf,excesso,g,totais,resultado,avisosEquipe,problemas};
       }
       function blocoVtr(){
         const {svg,excesso,g,totais,resultado,avisosEquipe}=quadroVtr(),aj=formData.ajustesVtrR2;
@@ -15604,7 +15612,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
-        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${box(69,1722*1169/2339,688,232*1169/2339,qv.svg,'padding:0')}${pdf5()}</div>`;
+        const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${qv.svgPdf}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
         win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.1 BETA — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
       }
