@@ -30,7 +30,7 @@ VERSÃO V1.5.1 — AGENDA SEMANAL NA PÁGINA INICIAL
 - Contabiliza duplas e trios com ao menos um Sgt na DEJEM ROCAM; inclui reabertura emergencial pelo Gestor.
 - Amplia a foto no card aberto pela Consulta do Efetivo, com ajuste responsivo.
 - Permite excluir Resenhas apenas do painel, preservando registro e auditoria na planilha.
-- Restringe a gestão de Viaturas ao Gestor, Enc Adm e Aux Adm individualmente designado como P/4.
+- Libera a gestão de Viaturas para Gestor, Enc Adm e Aux Adm, sem exigir alteração do campo Função para P/4.
 - Exibe o quantitativo mensal de vídeos da COP por militar e reserva PDF/Impressão ao efetivo ADM.
 - Cria o agrupador ROTINAS OPERACIONAIS no Menu Principal e move a COP para essa área.
 - Acrescenta ICC e REVISTA DE ARMÁRIO ao agrupador ROTINAS OPERACIONAIS.
@@ -14439,7 +14439,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           return `<section class="v3-lado"><h3>${titulo} · ${lista.length}</h3>${lista.map(fila).join('')||'<p>Sem viaturas.</p>'}</section>`;
         };
         const rows=coluna('4','4 rodas — Força Tática')+coluna('2','2 rodas — ROCAM')+coluna('','Classificação pendente');
-        return `<div style="overflow-x:auto"><div style="position:relative;min-width:790px;aspect-ratio:1376/232;overflow:hidden;background:white"><img alt="" src="escala-base-p1.png?v=20261229r22" style="position:absolute;max-width:none;width:${1654/1376*100}%;height:${2339/232*100}%;left:${-138/1376*100}%;top:${-1722/232*100}%">${svg}</div></div>
+        return `<div style="overflow-x:auto"><div style="position:relative;min-width:790px;aspect-ratio:1376/232;overflow:hidden;background:white"><img alt="" src="escala-base-p1.png?v=20261229r23" style="position:absolute;max-width:none;width:${1654/1376*100}%;height:${2339/232*100}%;left:${-138/1376*100}%;top:${-1722/232*100}%">${svg}</div></div>
           <div class="elab-note" style="margin:10px 0" aria-live="polite">${avisos.map(esc).join('<br>')}${Object.keys(aj).length?'<br>Ajustes manuais nesta escala: '+Object.keys(aj).length:''}</div>
           <details class="vtr-revisao"><summary style="cursor:pointer;font-weight:700">Conferir prefixos e ajustar esta escala</summary>
           <p class="elab-note">VTR baixada inclui Baixada, Baixada Pel e Projeto Básico. Total VTR inclui todos os prefixos não inativados. Alterações aqui valem só para este rascunho.</p>
@@ -15604,7 +15604,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const image1='escala-base-p1.png?v=20261229r22',image2='escala-base-p2.png?v=20261229r22';
+        const image1='escala-base-p1.png?v=20261229r23',image2='escala-base-p2.png?v=20261229r23';
         const box=(x,y,w,h,html,style='')=>`<div style="position:absolute;left:${x/827*100}%;top:${y/1169*100}%;width:${w/827*100}%;height:${h/1169*100}%;overflow:hidden;white-space:pre-wrap;font:7.3pt Arial,sans-serif;line-height:1.12;padding:1px 2px;${style}">${html}</div>`;
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
@@ -21979,7 +21979,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const gestor = ['GESTOR','GESTOR_TEC_FT','GESTOR_TECNICO_FT','ACESSO_TOTAL'].indexOf(perfil) !== -1;
       const encAdm = ['ENC_ADM_FT','ENC_ADM','ENCARREGADO_ADM_FT','ENCARREGADO_ADMINISTRATIVO'].indexOf(perfil) !== -1;
       const auxAdm = ['AUX_ADM_FT','AUX_ADM','AUXILIAR_ADM_FT','AUXILIAR_ADMINISTRATIVO'].indexOf(perfil) !== -1;
-      return gestor || encAdm || (auxAdm && funcaoUsuarioEhP4Cliente_());
+      return gestor || encAdm || auxAdm;
     }
 
     function usuarioPodeInserirViatura() {
