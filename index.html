@@ -15574,7 +15574,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         linhas('osTatico',139,824,1423,8,'Ordens de Serviço FT');
         linhas('osRocam',824,1513,1423,8,'Ordens de Serviço ROCAM');
         linhas('depoimento',139,824,1630,6,'Depoimentos');
-        return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
+        const y0=663,yFim=1215,rocamX=824,rocamX2=1513;
+        const faixas=[663,755,824,893,962,1031].map(y=>`<rect x="${rocamX}" y="${y+0.5}" width="${rocamX2-rocamX}" height="22" fill="#d8d8d8"/>`).join('');
+        const horizontais=Array.from({length:25},(_,i)=>`M${rocamX} ${y0+i*23}H${rocamX2}`).join(' ');
+        const verticais=[rocamX,960,1096,rocamX2].map(x=>`M${x} ${y0}V${yFim}`).join(' ');
+        const gradeRocam=`<g shape-rendering="crispEdges">${faixas}<path d="${horizontais} ${verticais}" fill="none" stroke="#444" stroke-width="1.35"/></g>`;
+        return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">${gradeRocam}<g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
       function print(){
         if(formData&&!selecionado5(cargos5[0])){
