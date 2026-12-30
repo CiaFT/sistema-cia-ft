@@ -14141,13 +14141,75 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function romanOperational(n){return ['I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||String(n+1);}
       function prefixoOperacionalEscala(valor){const t=String(valor||'').trim().split('—')[0].split('–')[0].split(' / ')[0].trim();const m=t.match(/^[A-Za-zÀ-ÿ]{1,5}\s*-\s*\d+(?:\s*-\s*[\dA-Za-z]+)?/);return m?m[0].replace(/\s+/g,' ').trim():t;}
       function operationalPoliceOptionsByText(text){const raw=String(text||'').trim(),id=raw.match(/\b\d{5,7}(?:-[a-z0-9])?\b/i)?.[0],p=id?porRE(id):police.find(x=>x.nomeGuerra&&norm5(raw)===norm5(x.nomeGuerra));if(p)return operationalPoliceOptions(p.re);return (raw?`<option value="" selected data-raw="${esc(raw)}">${esc(raw)}</option>`:'<option value="">Selecione o policial</option>')+police.map(x=>`<option value="${esc(x.re)}">${esc(fullName(x))}</option>`).join('');}
+      function podeEquipeExtraR4(){
+        const p=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+        return /^(ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|GESTOR(?:_FT|_TEC_FT|_TECNICO_FT|_TECNICO)?)$/.test(p);
+      }
+      function modalidadeOperacaoR4(o){
+        const m=normalizarTexto(o?.modalidade||'');
+        return m==='ROCAM'?'ROCAM':/^(TATICO|FT|FORCA TATICA)$/.test(m)?'FT':'';
+      }
+      function nomeOperacaoR4(o){return String(o?.nome||o?.operacao||'Operação').replace(/[\r\n]+/g,' ').trim();}
+      function marcadorOperacaoR4(o){return 'OPERAÇÃO: '+nomeOperacaoR4(o)+(o.id?' [OP-ID:'+encodeURIComponent(String(o.id))+']':'');}
+      function textoOperacaoR4(v){const t=String(v||''),m=t.match(/ \[OP-ID:([^\]]+)\]$/),o=m&&asArray(formData?.operacoesDia).find(x=>x.id&&encodeURIComponent(String(x.id))===m[1]);return o?'OPERAÇÃO: '+nomeOperacaoR4(o):t.replace(/ \[OP-ID:[^\]]+\]$/,'');}
+      function operacaoCorrespondeR4(v,o,lista){
+        const id=String(o?.id||''),m=String(v||'').match(/ \[OP-ID:([^\]]+)\]$/);
+        if(m)return !!id&&m[1]===encodeURIComponent(id);
+        const nome=normalizarTexto(nomeOperacaoR4(o));
+        return normalizarTexto(textoOperacaoR4(v))===normalizarTexto('OPERAÇÃO: '+nomeOperacaoR4(o))&&lista.filter(x=>normalizarTexto(nomeOperacaoR4(x))===nome).length===1;
+      }
+      function equipeEmpenhadaR4(t){return t.membros.some(m=>String(m.policial||'').trim()&&!/^[-—_]+$/.test(String(m.policial).trim()));}
+      function equipesOperacionaisR4(kind){
+        const campo=kind==='FT'?'tatico':'rocam',hr=kind==='FT'?'horarioTatico':'horarioRocam';
+        return parseOperationalTeams(formData[campo],kind,formData[hr]).map((t,i)=>({...t,horario:horarioOperacionalR3(formData.horas7?.[kind]?.[i]||t.horario,formData.data)}));
+      }
+      function operacoesPendentesR4(){
+        if(formData.operacoesConsultadasR4!==true)return ['Não foi possível confirmar as operações cadastradas para o dia. Recarregue os dados.'];
+        const ops=asArray(formData.operacoesDia),equipes=['FT','ROCAM'].flatMap(equipesOperacionaisR4).filter(equipeEmpenhadaR4);
+        return ops.filter(o=>!equipes.some(t=>t.operacoes.some(v=>operacaoCorrespondeR4(v,o,ops)))).map(o=>nomeOperacaoR4(o)+': nenhuma equipe empenhada. Vincule uma equipe de serviço à operação.');
+      }
+      function avisosOperacoesR4(){
+        return asArray(formData.operacoesDia).map(o=>nomeOperacaoR4(o)+' · '+(modalidadeOperacaoR4(o)==='FT'?'Força Tática':modalidadeOperacaoR4(o)==='ROCAM'?'ROCAM':o.modalidade==='AMBOS'?'Força Tática e ROCAM':o.modalidade||'Modalidade não informada')+' · apresentação/revista: '+(o.hora_apresentacao||o.inicio||'horário não informado')+(o.local_revista?' · '+o.local_revista:''));
+      }
+      function totalExtrasR4(kind){
+        const n=Number(formData.equipesExtrasR4?.[kind]||0);
+        return Number.isInteger(n)&&n>0?n:0;
+      }
+      function equipesExtrasVaziasR4(){return ['FT','ROCAM'].flatMap(k=>{const ts=equipesOperacionaisR4(k),inicio=Math.max(0,ts.length-totalExtrasR4(k));return ts.slice(inicio).map((t,i)=>({t,i:inicio+i})).filter(x=>!equipeEmpenhadaR4(x.t)).map(x=>k+' '+romanOperational(x.i));});}
+      function gravarEquipesR4(kind,teams){
+        const campo=kind==='FT'?'tatico':'rocam',hr=kind==='FT'?'horarioTatico':'horarioRocam';
+        formData[campo]=textoEquipes26(teams,kind);formData.horas7??={};formData.horas7[kind]=teams.map(t=>t.horario);
+        formData[hr]=teams[0]?.horario||horarioPadraoOperacionalR3(formData.data);
+        for(const k of [campo,hr]){const el=editor.querySelector('[data-field="'+k+'"]');if(el)el.value=formData[k];}
+      }
+      function alterarEquipeExtraR4(kind,indice){
+        if(!podeEquipeExtraR4()||!['FT','ROCAM'].includes(kind))return;
+        const teams=equipesOperacionaisR4(kind),n=totalExtrasR4(kind),limite=kind==='FT'?4:8;
+        formData.equipesExtrasR4??={FT:0,ROCAM:0};
+        if(indice==null){
+          if(teams.length>=limite){msg.textContent='A matriz do PDF comporta no máximo '+limite+' equipes de '+kind+'.';return;}
+          const funcoes=kind==='FT'?['Comandante','Motorista','Auxiliar','Auxiliar','Auxiliar']:['Encarregado','Auxiliar'];
+          teams.push({operacoes:[],modalidade:kind==='FT'?'Força Tática':'ROCAM',viaturas:'',horario:horarioPadraoOperacionalR3(formData.data),membros:funcoes.map(funcao=>({funcao,policial:''}))});
+          formData.equipesExtrasR4[kind]=n+1;
+        }else{
+          if(!Number.isInteger(indice)||indice<teams.length-n||indice>=teams.length)return;
+          teams.splice(indice,1);formData.equipesExtrasR4[kind]=n-1;
+        }
+        gravarEquipesR4(kind,teams);renderEditor();
+        msg.textContent=indice==null?'Equipe extra adicionada. Identifique os policiais e as viaturas.':'Equipe extra removida.';
+      }
       function renderOperationalService(){
         const ft=parseOperationalTeams(formData.tatico,'FT',formData.horarioTatico),rc=parseOperationalTeams(formData.rocam,'ROCAM',formData.horarioRocam);
         for(const [kind,teams] of [['FT',ft],['ROCAM',rc]])teams.forEach((t,i)=>{t.horario=horarioOperacionalR3(formData.horas7?.[kind]?.[i]||t.horario,formData.data);});
-        const ftCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Comandante',policial:''},{funcao:'Motorista',policial:''}];return `<article class="op-team-card" data-op-team data-op-kind="FT" data-op-index="${i}"><div class="op-team-kicker">FORÇA TÁTICA</div><div class="op-team-fields"><label>Prefixo da vtr<input data-op-vtr value="${esc(t.viaturas||'')}" placeholder="Prefixo"></label><label>Modalidade<select data-op-mod><option value="Força Tática" ${t.modalidade==='Força Tática'?'selected':''}>Força Tática</option><option value="Ronda de Apoio" ${t.modalidade==='Ronda de Apoio'?'selected':''}>Ronda de Apoio</option></select></label><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label></div><div class="op-team-members">${ms.map(m=>`<div class="op-member-row"><span class="op-role">${esc(m.funcao||'Função')}</span><select data-op-pol>${operationalPoliceOptionsByText(m.policial)}</select></div>`).join('')}</div></article>`;};
-        const rCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Encarregado',policial:''},{funcao:'Auxiliar',policial:''}],v=String(t.viaturas||'').split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);return `<article class="op-team-card op-rocam-card" data-op-team data-op-kind="ROCAM" data-op-index="${i}"><div class="op-team-kicker">ROCAM ${romanOperational(i)}</div><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label><div class="op-rocam-member"><b>Encarregado</b><input data-op-vtr0 value="${esc(v[0]||'')}" placeholder="Prefixo da vtr"><select data-op-pol0>${operationalPoliceOptionsByText(ms.find(m=>/encarregado|comandante/i.test(m.funcao))?.policial||ms[0]?.policial)}</select></div><div class="op-rocam-member"><b>Auxiliar</b><input data-op-vtr1 value="${esc(v[1]||'')}" placeholder="Prefixo da vtr"><select data-op-pol1>${operationalPoliceOptionsByText(ms.find(m=>/auxiliar|motorista/i.test(m.funcao))?.policial||ms[1]?.policial)}</select></div></article>`;};
-        const cards=`<h3 class="op-section-title">Policiamento de Força Tática</h3><div class="op-ft-grid">${ft.length?ft.map(ftCard).join(''):'<div class="elab-note">Nenhuma equipe de Força Tática encontrada.</div>'}</div><h3 class="op-section-title op-section-rocam">Policiamento de ROCAM</h3><div class="op-rocam-grid">${rc.length?rc.map(rCard).join(''):'<div class="elab-note">Nenhuma equipe de ROCAM encontrada.</div>'}</div>`;
-        return `${cards}<textarea data-field="tatico" class="op-source-hidden">${esc(formData.tatico||'')}</textarea><textarea data-field="rocam" class="op-source-hidden">${esc(formData.rocam||'')}</textarea><input data-field="horarioTatico" class="op-source-hidden" value="${esc(formData.horarioTatico||'Das 00h00 às 00h00')}"><input data-field="horarioRocam" class="op-source-hidden" value="${esc(formData.horarioRocam||'Das 00h00 às 00h00')}"><div class="elab-note" style="margin-top:10px">Os dados são preenchidos pelas Resenhas e podem ser ajustados pelo elaborador. Cada dupla de ROCAM corresponde a uma equipe.</div><div class="elab-tools" style="margin-top:8px"><label>Operação<select id="elabOpDia"><option value="">Selecione</option>${asArray(formData.operacoesDia).map((o,i)=>`<option value="${i}">${esc(o.nome||o.operacao||'Operação')} · ${esc(o.modalidade||'')}</option>`).join('')}</select></label><label>Modalidade da equipe<select id="elabOpModalidade"><option value="FT">Força Tática</option><option value="ROCAM">ROCAM</option></select></label><label>Equipe<select id="elabOpEquipe"><option value="">Selecione a equipe</option></select></label><button type="button" class="btn-page" id="elabOpVincular">VINCULAR OPERAÇÃO</button></div>`;
+        const rodape=(kind,t,i,total)=>{
+          const extra=i>=total-totalExtrasR4(kind);
+          return '<div class="elab-note" data-op-rotulo-r4 style="margin-top:8px" '+(t.operacoes.length?'':'hidden')+'>'+t.operacoes.map(v=>esc(textoOperacaoR4(v))).join(' · ')+'</div>'+(extra?'<div class="elab-note" style="margin-top:8px">Equipe extra'+(podeEquipeExtraR4()?' <button type="button" class="btn-page" data-remover-extra-r4="'+kind+'" data-extra-indice="'+i+'">REMOVER EQUIPE EXTRA</button>':'')+'</div>':'');
+        };
+        const ftCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Comandante',policial:''},{funcao:'Motorista',policial:''}];return `<article class="op-team-card" data-op-team data-op-kind="FT" data-op-index="${i}"><div class="op-team-kicker">FORÇA TÁTICA</div><div class="op-team-fields"><label>Prefixo da vtr<input data-op-vtr value="${esc(t.viaturas||'')}" placeholder="Prefixo"></label><label>Modalidade<select data-op-mod><option value="Força Tática" ${t.modalidade==='Força Tática'?'selected':''}>Força Tática</option><option value="Ronda de Apoio" ${t.modalidade==='Ronda de Apoio'?'selected':''}>Ronda de Apoio</option></select></label><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label></div><div class="op-team-members">${ms.map(m=>`<div class="op-member-row"><span class="op-role">${esc(m.funcao||'Função')}</span><select data-op-pol>${operationalPoliceOptionsByText(m.policial)}</select></div>`).join('')}</div>${rodape('FT',t,i,ft.length)}</article>`;};
+        const rCard=(t,i)=>{const ms=t.membros.length?t.membros:[{funcao:'Encarregado',policial:''},{funcao:'Auxiliar',policial:''}],v=String(t.viaturas||'').split(/\s*(?:\/|\+|,|\s+e\s+)\s*/i);return `<article class="op-team-card op-rocam-card" data-op-team data-op-kind="ROCAM" data-op-index="${i}"><div class="op-team-kicker">ROCAM ${romanOperational(i)}</div><label>Horário<input data-op-time value="${esc(t.horario||'Das 00h00 às 00h00')}"></label><div class="op-rocam-member"><b>Encarregado</b><input data-op-vtr0 value="${esc(v[0]||'')}" placeholder="Prefixo da vtr"><select data-op-pol0>${operationalPoliceOptionsByText(ms.find(m=>/encarregado|comandante/i.test(m.funcao))?.policial||ms[0]?.policial)}</select></div><div class="op-rocam-member"><b>Auxiliar</b><input data-op-vtr1 value="${esc(v[1]||'')}" placeholder="Prefixo da vtr"><select data-op-pol1>${operationalPoliceOptionsByText(ms.find(m=>/auxiliar|motorista/i.test(m.funcao))?.policial||ms[1]?.policial)}</select></div>${rodape('ROCAM',t,i,rc.length)}</article>`;};
+        const adicionar=kind=>podeEquipeExtraR4()?'<div style="margin-top:9px"><button type="button" class="btn-page" data-adicionar-extra-r4="'+kind+'">+ ADICIONAR EQUIPE '+kind+'</button></div>':'';
+        const cards=`<h3 class="op-section-title">Policiamento de Força Tática</h3><div class="op-ft-grid">${ft.length?ft.map(ftCard).join(''):'<div class="elab-note">Nenhuma equipe de Força Tática encontrada.</div>'}</div>${adicionar('FT')}<h3 class="op-section-title op-section-rocam">Policiamento de ROCAM</h3><div class="op-rocam-grid">${rc.length?rc.map(rCard).join(''):'<div class="elab-note">Nenhuma equipe de ROCAM encontrada.</div>'}</div>${adicionar('ROCAM')}`;
+        return `${cards}<textarea data-field="tatico" class="op-source-hidden">${esc(formData.tatico||'')}</textarea><textarea data-field="rocam" class="op-source-hidden">${esc(formData.rocam||'')}</textarea><input data-field="horarioTatico" class="op-source-hidden" value="${esc(formData.horarioTatico||'Das 00h00 às 00h00')}"><input data-field="horarioRocam" class="op-source-hidden" value="${esc(formData.horarioRocam||'Das 00h00 às 00h00')}"><div class="elab-note" style="margin-top:10px">Os dados são preenchidos pelas Resenhas e podem ser ajustados pelo elaborador. Cada dupla de ROCAM corresponde a uma equipe.</div><div class="elab-tools" style="margin-top:8px"><label>Operação<select id="elabOpDia"><option value="">Selecione</option>${asArray(formData.operacoesDia).map((o,i)=>`<option value="${i}">${esc(o.nome||o.operacao||'Operação')} · ${esc(o.modalidade||'')}</option>`).join('')}</select></label><label>Modalidade da equipe<select id="elabOpModalidade"><option value="">Selecione a modalidade</option><option value="FT">Força Tática</option><option value="ROCAM">ROCAM</option></select></label><label>Equipe<select id="elabOpEquipe"><option value="">Selecione a equipe</option></select></label><button type="button" class="btn-page" id="elabOpVincular">VINCULAR OPERAÇÃO</button><button type="button" class="btn-page" id="elabOpDesvincular">DESVINCULAR OPERAÇÃO</button></div>`;
       }
       function syncOperationalTeams(){const out={FT:[],ROCAM:[]},orig={FT:parseOperationalTeams(formData.tatico,'FT'),ROCAM:parseOperationalTeams(formData.rocam,'ROCAM')};
         formData.horas7={FT:[],ROCAM:[]};editor.querySelectorAll('[data-op-team]').forEach((card,i)=>{const kind=card.dataset.opKind,time=card.querySelector('[data-op-time]')?.value||horarioPadraoOperacionalR3(formData.data);const ix=Number(card.dataset.opIndex);
@@ -15482,10 +15544,31 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         function updateDepoLocal(){editor.querySelector('#depoLocalWrap').style.display=depoType.value==='PRESENCIAL'?'grid':'none';}
         folgaType.onchange=updateFolgaInputs;depoType.onchange=updateDepoLocal;updateFolgaInputs();updateDepoLocal();
         const opSel=editor.querySelector('#elabOpDia'),opMod=editor.querySelector('#elabOpModalidade'),teamSel=editor.querySelector('#elabOpEquipe');
-        function updateTeams(){const key=opMod.value,field=key==='ROCAM'?'rocam':'tatico',ta=editor.querySelector(`[data-field="${field}"]`),lines=String(ta?.value||'').split('\n'),opts=[];lines.forEach((line,i)=>{if(/EQUIPE\s+\S+/i.test(line))opts.push({i,line});});teamSel.innerHTML='<option value="">Selecione a equipe</option>'+opts.map(x=>`<option value="${x.i}">${esc(x.line)}</option>`).join('');}
+        function updateTeams(){
+          const kind=opMod.value,anterior=teamSel.value,teams=['FT','ROCAM'].includes(kind)?equipesOperacionaisR4(kind):[];
+          teamSel.innerHTML='<option value="">Selecione a equipe</option>'+teams.map((t,i)=>'<option value="'+i+'" '+(!equipeEmpenhadaR4(t)?'disabled':'')+'>'+esc(kind+' '+romanOperational(i)+(t.viaturas?' · '+t.viaturas:'')+(!equipeEmpenhadaR4(t)?' · sem efetivo':''))+'</option>').join('');
+          if(anterior!==''&&teams[Number(anterior)]&&equipeEmpenhadaR4(teams[Number(anterior)]))teamSel.value=anterior;
+        }
         atualizarEquipes=updateTeams;ligar6();ligar5();ligarLic();ligarDemais();ligarQuadroVtr();
-        opMod.onchange=updateTeams;editor.querySelectorAll('[data-field="tatico"],[data-field="rocam"]').forEach(el=>el.addEventListener('input',updateTeams));updateTeams();
-        editor.querySelector('#elabOpVincular').onclick=()=>{const o=formData.operacoesDia?.[Number(opSel.value)],idx=Number(teamSel.value),field=opMod.value==='ROCAM'?'rocam':'tatico',ta=editor.querySelector(`[data-field="${field}"]`);if(!o||!Number.isFinite(idx)||!ta){msg.textContent='Selecione uma operação e uma equipe correspondente.';return;}const lines=String(ta.value||'').split('\n'),nome=o.nome||o.operacao||'Operação';if(!lines[idx-1]?.startsWith('OPERAÇÃO: '+nome))lines.splice(idx,0,`OPERAÇÃO: ${nome}`);ta.value=lines.join('\n');formData[field]=ta.value;msg.textContent='Operação vinculada à equipe selecionada.';updateTeams();};
+        opSel.onchange=()=>{const o=opSel.value!==''?formData.operacoesDia[Number(opSel.value)]:null;opMod.options[0].textContent=o?.modalidade==='AMBOS'?'FT e ROCAM — escolha a modalidade da equipe':'Selecione a modalidade';opMod.value=modalidadeOperacaoR4(o);teamSel.value='';updateTeams();};
+        opMod.onchange=()=>{teamSel.value='';updateTeams();};
+        editor.querySelectorAll('[data-field="tatico"],[data-field="rocam"]').forEach(el=>el.addEventListener('input',updateTeams));updateTeams();
+        function vincularOperacaoR4(retirar){
+          const kind=opMod.value,ops=asArray(formData.operacoesDia),o=opSel.value!==''?ops[Number(opSel.value)]:null;
+          const teams=['FT','ROCAM'].includes(kind)?equipesOperacionaisR4(kind):[],ix=teamSel.value!==''?Number(teamSel.value):-1,t=teams[ix];
+          if(!o||!t||!equipeEmpenhadaR4(t)){msg.textContent='Selecione uma operação, a modalidade e uma equipe com efetivo empenhado.';return;}
+          const match=v=>operacaoCorrespondeR4(v,o,ops);
+          t.operacoes=t.operacoes.filter(v=>!match(v)&&!(!retirar&&!/ \[OP-ID:[^\]]+\]$/.test(v)&&normalizarTexto(v)===normalizarTexto('OPERAÇÃO: '+nomeOperacaoR4(o))));
+          if(!retirar)t.operacoes.push(marcadorOperacaoR4(o));
+          gravarEquipesR4(kind,teams);
+          const rotulo=editor.querySelector('[data-op-kind="'+kind+'"][data-op-index="'+ix+'"] [data-op-rotulo-r4]');
+          if(rotulo){rotulo.textContent=t.operacoes.map(textoOperacaoR4).join(' · ');rotulo.hidden=!t.operacoes.length;}
+          resumo9();msg.textContent=retirar?'Operação desvinculada da equipe selecionada.':'Operação vinculada à equipe selecionada.';
+        }
+        editor.querySelector('#elabOpVincular').onclick=()=>vincularOperacaoR4(false);
+        editor.querySelector('#elabOpDesvincular').onclick=()=>vincularOperacaoR4(true);
+        for(const b of editor.querySelectorAll('[data-adicionar-extra-r4]'))b.onclick=()=>alterarEquipeExtraR4(b.dataset.adicionarExtraR4,null);
+        for(const b of editor.querySelectorAll('[data-remover-extra-r4]'))b.onclick=()=>alterarEquipeExtraR4(b.dataset.removerExtraR4,Number(b.dataset.extraIndice));
         editor.querySelector('#folgaAdd').onclick=()=>{const p=police.find(x=>String(x.re)===editor.querySelector('#folgaPol').value);if(!p){msg.textContent='Selecione o policial da folga.';return;}const t=folgaType.value;let texto='';const id=fullName(p);if(['FM','FF'].includes(t))return acao8(p,t);if(t==='FC'){const j=editor.querySelector('#folgaJust').value.trim();if(!j){msg.textContent='Informe a justificativa da FC.';return;}texto=`FC - ${id}. Folga adequação escala - ${j} - Aut. Pelo Cmt. de Cia.`;}else{const s=editor.querySelector('#folgaSemana').value.trim();if(!s){msg.textContent='Informe a semana de referência da folga administrativa.';return;}texto=`${id}. Folga junção de meios referente a semana ${s}. Aut. Pelo Cmt. de Cia.`;}const padrao='';
         if(ocup8.has(id6(p))||controle8.has(id6(p))&&!controle8.get(id6(p)).cancelada){msg.textContent='Policial já empenhado ou com folga vinculada.';return;}
         formData.folgasManuais=formData.folgasManuais.filter(x=>!x.r6||chaveRE(x.re)!==id6(p));
@@ -15575,15 +15658,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const equipes=[],indices=new Map(ka.map((k,i)=>[k,i]));
           // Vincular a equipe pelo ID da resenha e grupo, mesmo quando a
           // retificação acrescentou ou retirou grupos.
-          if(v.length<a.length)conflitos.push(kind+': quantidade de equipes salva difere da resenha anterior.');
+          const nExtra=Math.min(totalExtrasR4(kind),v.length),vBase=v.slice(0,v.length-nExtra);
+          if(vBase.length<a.length)conflitos.push(kind+': quantidade de equipes salva difere da resenha anterior.');
           for(let i=0;i<kn.length;i++){
             const j=indices.get(kn[i]);
-            const t=conciliarEquipe26(j==null?null:a[j],n[i],j==null?null:v[j],kind,conflitos,kind+' '+romanOperational(i));
+            const t=conciliarEquipe26(j==null?null:a[j],n[i],j==null?null:vBase[j],kind,conflitos,kind+' '+romanOperational(i));
             if(t)equipes.push(t);
           }
-          for(let j=0;j<ka.length;j++)if(!kn.includes(ka[j]))conciliarEquipe26(a[j],null,v[j],kind,conflitos,kind+' '+romanOperational(j));
+          for(let j=0;j<ka.length;j++)if(!kn.includes(ka[j]))conciliarEquipe26(a[j],null,vBase[j],kind,conflitos,kind+' '+romanOperational(j));
           // Equipes extras criadas no próprio rascunho permanecem.
-          equipes.push(...v.slice(a.length));
+          equipes.push(...vBase.slice(a.length),...v.slice(vBase.length));
           planos[kind]={campo,horarioCampo,equipes};mudancas.push(kind==='FT'?'equipes de Força Tática':'equipes de ROCAM');
         }
         const mapaFolgas=rs=>new Map(extrairFolgasResenha26(rs,police).lista.map(r=>[id6(r.p),r]));
@@ -15657,7 +15741,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const osFT=addOs.filter(o=>/FT|TATICO|AMBOS/i.test(o.modalidade||o.foco||''));const osR=addOs.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||o.foco||''));
         const osLines=(list,opRows)=>[...list.map(o=>`${o.numero||''} | ${o.titulo||''}`),...opRows.map(o=>`${o.os||''} | ${o.nome||''}`)].filter(x=>x.trim()&&x.split('|')[0].trim()).join('\n');
         const defaults={data:data.data,comando:comandante?fullName(comandante):'',administracao:'',servicoAdm:null,tatico:team.FT.join('\n'),rocam:team.ROCAM.join('\n'),horarioTatico:horarioPadraoOperacionalR3(data.data),horarioRocam:horarioPadraoOperacionalR3(data.data),demaisEsqEsq:'',demaisEsqDir:'',osTatico:osLines(osFT,ops.filter(o=>/TATICO|AMBOS|FT/i.test(o.modalidade||''))),osRocam:osLines(osR,ops.filter(o=>/ROCAM|AMBOS/i.test(o.modalidade||''))),operacoesDia:ops,depoimento:'',depoimentos:[],viaturas:'',afastamentos:'',btalhao:'',folgas:folgaItems.join('\n'),folgasManuais:[],cursos:cursos.join('\n'),alteracoesTatico:'',alteracoesTaticoInfo:'',alteracoesRocam:'',alteracoesRocamInfo:'',alteracoesAdm:'',conferencia:comandante?assinaturaNome(comandante):'',assinaturas:`Elaborador: ${assinaturaNome({postoGrad:logado.postoGrad||'',nomeCompleto:logado.nomeCompleto||logado.nome||''})}\nEnc. Administração: ${encAdm?assinaturaNome(encAdm):'____________________'}\nComandante: ${comandante?assinaturaNome(comandante):'____________________'}`,alertas:alerts,fontes:['Cadastro de efetivo','Resenhas de Escala','Escalas ADM','Viaturas (classificação cadastrada)','Afastamentos','Cursos','Operações','Ordens de Serviço']};
-        formData=Object.assign(defaults,saved);formData.data=data.data;formData.operacoesDia=ops;formData.fontes=defaults.fontes;formData.alertas=alerts;delete formData.efetivo;formData.fontes=[...new Set([...asArray(formData.fontes),'Quadro de Efetivo'])];
+        formData=Object.assign(defaults,saved);formData.data=data.data;formData.operacoesDia=ops;formData.operacoesConsultadasR4=extra?.operacoes?.ok!==false&&!extra?.operacoes?.erro&&Array.isArray(extra?.operacoes?.operacoes||extra?.operacoes?.dados?.operacoes);formData.equipesExtrasR4={FT:Math.max(0,Number(saved.equipesExtrasR4?.FT)||0),ROCAM:Math.max(0,Number(saved.equipesExtrasR4?.ROCAM)||0)};formData.fontes=defaults.fontes;formData.alertas=alerts;delete formData.efetivo;formData.fontes=[...new Set([...asArray(formData.fontes),'Quadro de Efetivo'])];
         for(const [kind,campo,hr] of [['FT','tatico','horarioTatico'],['ROCAM','rocam','horarioRocam']]){
           const padrao=horarioPadraoOperacionalR3(data.data),anterior=formData[hr];
           formData[hr]=horarioOperacionalR3(anterior,data.data);
@@ -15786,6 +15870,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
         }
         for(const v of prefixosAusentesR3())avisos.push('PDF bloqueado: '+v);
+        for(const v of equipesExtrasVaziasR4())avisos.push('PDF bloqueado: preencha o efetivo ou remova a equipe extra '+v+'.');
         for(const v of asArray(f.alertas))if(/^Escala ADM:/.test(v))avisos.push(v);
         if(erro10)avisos.push(erro10);
         for(const aviso of asArray(f.avisosAfast15))avisos.push(aviso);
@@ -15803,7 +15888,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const grupos=[['Sem lançamento identificado na escala',faltas,'Confira a resenha e a Escala ADM. Registre o serviço, afastamento, folga ou curso correspondente.'],
           ['Na escala, mas fora do efetivo existente',extras],
           ['Policial em mais de um campo',duplicados,'Cada RE conta uma vez. Confira os campos abaixo e corrija o lançamento indevido.'],
-          ['Identificação incompleta',incertos],['Outras pendências',avisos]].filter(g=>g[1].length);
+          ['Identificação incompleta',incertos],['Operações sem equipe — PDF bloqueado',operacoesPendentesR4()],['Outras pendências',avisos]].filter(g=>g[1].length);
+        alerta11.dataset.inconsistenciasR4=grupos.length?'1':'0';
+        const horariosOp=avisosOperacoesR4();if(horariosOp.length)grupos.unshift(['Horário das operações do dia',horariosOp]);
         const total=cia9?.linhas[4][2],dif=total-n[4];
         const titulo='Conferência de efetivo · '+labelDate(f.data);
         const saldo=cia9?'Existente: '+total+'  |  Escala: '+n[4]+'  |  '+(dif?'Diferença: '+Math.abs(dif)+(dif>0?' a menos':' a mais'):'Totais iguais'):'Escala: '+n[4]+' · Total da Companhia indisponível';
@@ -15855,7 +15942,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           if(teams.length>(ft?4:8))avisos.push('Excesso de equipes de '+kind+' na matriz.');
           teams.forEach((t,i)=>{
             const y=ft?[663,801,939,1077][i]:i<8?662+rocamStep*(i===0?0:4+3*(i-1)):0;if(!y)return;
-            const nota=ft?[titulos.length>1?titulo(t):'',...(t.operacoes||[])].filter(Boolean).join(' · '):['ROCAM '+romanOperational(i),...(t.operacoes||[])].filter(Boolean).join(' · ');
+            const nota=ft?[titulos.length>1?titulo(t):'',...(t.operacoes||[]).map(textoOperacaoR4)].filter(Boolean).join(' · '):['ROCAM '+romanOperational(i),...(t.operacoes||[]).map(textoOperacaoR4)].filter(Boolean).join(' · ');
             let top=y;
             if(ft){
               cel(139,272,y,y+115,t.viaturas,false,true);
@@ -15927,6 +16014,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           campo.scrollIntoView({block:'center'});campo.focus();return;
         }
         if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
+        const vazias=equipesExtrasVaziasR4();
+        if(vazias.length){msg.textContent='PDF bloqueado. Preencha o efetivo ou remova a equipe extra: '+vazias.join(', ')+'.';msg.scrollIntoView({block:'center'});return;}
+        const semOperacao=operacoesPendentesR4();
+        if(semOperacao.length){resumo9();msg.textContent='PDF bloqueado. '+semOperacao.join(' ');alerta11.scrollIntoView({block:'start'});return;}
         const semVtr=prefixosAusentesR3();
         if(semVtr.length){msg.textContent='PDF bloqueado. '+semVtr.join(' ');msg.scrollIntoView({block:'center'});return;}
         if(avisoLic()){msg.textContent=avisoLic();editor.querySelector('#licR4').scrollIntoView();return;}
@@ -15937,7 +16028,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const qv=quadroVtr();
         if(qv.problemas.length){msg.textContent=qv.problemas.join(' ');editor.querySelector('#vtrEscalaR2').scrollIntoView();return;}
         if(qv.excesso.length||!vLinhas.length){msg.textContent='Confira o Quadro de Viaturas: '+(qv.excesso.join(', ')||'cadastro vazio');editor.querySelector('#vtrEscalaR2').scrollIntoView();return;}
-        if(!alerta11.hidden){
+        if(alerta11.dataset.inconsistenciasR4==='1'){
           alerta11.scrollIntoView({block:'start'});
           if(!window.confirm('Há inconsistências na escala. Confira a lista em vermelho abaixo de GERAR PDF.\n\nDeseja gerar o PDF mesmo assim?'))return;
         }
