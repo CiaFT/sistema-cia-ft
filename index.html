@@ -14212,7 +14212,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
       document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
         <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.2</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
-        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button></div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
+        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button>${epGestorClienteFt()?'<button id="elabPdfTesteR11" class="btn-page" disabled title="Gera um arquivo de teste local; não publica a escala">GERAR PDF — TESTE</button>':''}</div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
       const dataEl=document.getElementById('elabDataFt'),msg=document.getElementById('elabAvisoFt'),editor=document.getElementById('elabEditorFt');
       const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt'),btnDelete=document.getElementById('elabExcluirFt');
       let formData=null,sourceData=null,police=[];
@@ -16395,8 +16395,137 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         };
         msg.scrollIntoView({block:'center'});
       }
-      btnPdf.onclick=async()=>{
-        if(!formData||btnPdf.disabled)return;
+      // R11: gerar um arquivo PDF local, sem impressão nem publicação.
+      // Usa os mesmos elementos da prévia R8/R10 e duas páginas A4 a 300 dpi.
+      function pdfArquivoR11(paginas){
+        const enc=new TextEncoder(),partes=[],posicoes=[0];let tamanho=0;
+        const add=v=>{const b=typeof v==='string'?enc.encode(v):v;partes.push(b);tamanho+=b.byteLength;};
+        const obj=(n,conteudo)=>{posicoes[n]=tamanho;add(n+' 0 obj\n');add(conteudo);add('\nendobj\n');};
+        const stream=(n,dados,dict='')=>{
+          posicoes[n]=tamanho;add(n+' 0 obj\n<< /Length '+dados.byteLength+' '+dict+' >>\nstream\n');add(dados);add('\nendstream\nendobj\n');
+        };
+        if(paginas.length!==2)throw Error('A escala deve conter exatamente duas páginas.');
+        add('%PDF-1.4\n');add(new Uint8Array([37,226,227,207,211,10]));
+        const w=595.275591,h=841.889764;
+        obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+        obj(2,'<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>');
+        paginas.forEach((p,i)=>{
+          const n=3+i*3;
+          if(!p.dados?.byteLength||p.width!==2480||p.height!==3508)throw Error('Imagem da página '+(i+1)+' incompleta.');
+          obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /Resources << /XObject << /Im0 '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>');
+          stream(n+1,p.dados,'/Type /XObject /Subtype /Image /Width '+p.width+' /Height '+p.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode');
+          stream(n+2,enc.encode('q\n'+w+' 0 0 '+h+' 0 0 cm\n/Im0 Do\nQ\n'));
+        });
+        const xref=tamanho;
+        add('xref\n0 9\n0000000000 65535 f \n');
+        for(let n=1;n<=8;n++)add(String(posicoes[n]).padStart(10,'0')+' 00000 n \n');
+        add('trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+        return new Blob(partes,{type:'application/pdf'});
+      }
+      async function pdfRgbR11(canvas){
+        if(typeof CompressionStream!=='function')throw Error('Este navegador não disponibiliza a compressão do PDF. Utilize o botão GERAR PDF habitual.');
+        const {width,height}=canvas,rgba=canvas.getContext('2d').getImageData(0,0,width,height).data;
+        // Compressão sem perdas: nenhuma linha ou texto é degradado por JPEG.
+        const rgb=new Uint8Array(width*height*3);
+        for(let i=0,j=0;i<rgba.length;i+=4){rgb[j++]=rgba[i];rgb[j++]=rgba[i+1];rgb[j++]=rgba[i+2];}
+        const deflate=new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'));
+        const dados=new Uint8Array(await new Response(deflate).arrayBuffer());
+        return {width,height,dados};
+      }
+      async function imagemPdfR11(src){
+        const img=new Image();
+        return new Promise((resolve,reject)=>{
+          const timeout=setTimeout(()=>{img.onload=img.onerror=null;reject(Error('Tempo excedido ao carregar uma imagem da escala.'));},20000);
+          img.onload=()=>{clearTimeout(timeout);if(img.naturalWidth&&img.naturalHeight)resolve(img);else reject(Error('Imagem da escala vazia.'));};
+          img.onerror=()=>{clearTimeout(timeout);reject(Error('Não foi possível renderizar uma imagem da escala.'));};
+          img.src=src;
+        });
+      }
+      // O único elemento HTML sobre a matriz é a data da primeira página.
+      // As quebras e alinhamento são lidos da própria prévia, sem recalcular a matriz.
+      function pintarDataPdfR11(ctx,box,pagina,canvas){
+        const r=pagina.getBoundingClientRect(),est=getComputedStyle(box);
+        if(r.width<=0||r.height<=0)throw Error('A página de conferência não pôde ser medida.');
+        ctx.save();ctx.scale(canvas.width/r.width,canvas.height/r.height);
+        ctx.font=est.fontStyle+' '+est.fontWeight+' '+est.fontSize+' '+est.fontFamily;
+        ctx.fillStyle=est.color;ctx.textAlign='left';ctx.textBaseline='alphabetic';
+        const node=box.firstChild;
+        if(!node||node.nodeType!==Node.TEXT_NODE||box.childNodes.length!==1){ctx.restore();throw Error('Formato da data inesperado na matriz.');}
+        const texto=node.textContent,range=document.createRange(),linhas=[];
+        for(let i=0;i<texto.length;i++){
+          range.setStart(node,i);range.setEnd(node,i+1);
+          const b=range.getBoundingClientRect();
+          if(!b.width&&!b.height)continue;
+          let l=linhas[linhas.length-1];
+          if(!l||Math.abs(l.top-b.top)>0.5){l={top:b.top,left:b.left,height:b.height,texto:''};linhas.push(l);}
+          l.texto+=texto[i];
+        }
+        if(!linhas.length){ctx.restore();throw Error('A data da escala não pôde ser renderizada.');}
+        const b=box.getBoundingClientRect();
+        ctx.beginPath();ctx.rect(b.left-r.left,b.top-r.top,b.width,b.height);ctx.clip();
+        for(const l of linhas){
+          const m=ctx.measureText(l.texto),asc=m.fontBoundingBoxAscent??parseFloat(est.fontSize)*.8,desc=m.fontBoundingBoxDescent??parseFloat(est.fontSize)*.2;
+          ctx.fillText(l.texto,l.left-r.left,l.top-r.top+(l.height+asc-desc)/2);
+        }
+        ctx.restore();
+      }
+      async function gerarArquivoPdfR11(html,continuar){
+        const doc=new DOMParser().parseFromString(html,'text/html'),originais=Array.from(doc.querySelectorAll('body > .page'));
+        if(originais.length!==2)throw Error('Formato inesperado da escala: são necessárias duas páginas.');
+        // Isolar o HTML de conferência, sem copiar o script que aciona a impressão.
+        const host=document.createElement('div');
+        host.style.cssText='position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;color:#000;font:16px Arial,sans-serif;direction:ltr;text-transform:none;letter-spacing:normal;word-spacing:normal;';
+        host.setAttribute('aria-hidden','true');
+        const shadow=host.attachShadow({mode:'closed'}),style=document.createElement('style');
+        style.textContent=Array.from(doc.querySelectorAll('head style')).map(v=>v.textContent).join('\n');
+        // O HTML atual tem a folha de estilo antes de body; o parser a coloca no head.
+        shadow.append(style);
+        originais.forEach(p=>shadow.append(document.importNode(p,true)));
+        document.body.append(host);
+        const paginas=[],canvas=document.createElement('canvas');
+        try{
+          if(document.fonts?.ready)await document.fonts.ready;
+          const lista=Array.from(shadow.querySelectorAll('.page'));
+          for(const [i,pagina] of lista.entries()){
+            if(!continuar())throw Error('A conferência foi interrompida. Gere novamente a escala.');
+            const filhos=Array.from(pagina.children),base=filhos[0],divs=filhos.filter(e=>e.localName==='div'),svgs=filhos.filter(e=>e.localName==='svg');
+            if(base?.localName!=='img'||!base.classList.contains('base')||svgs.length!==3||divs.length!==(i===0?1:0)||filhos.length!==1+svgs.length+divs.length)
+              throw Error('Estrutura da página '+(i+1)+' alterada. Utilize o gerador habitual.');
+            canvas.width=2480;canvas.height=3508;
+            const ctx=canvas.getContext('2d',{alpha:false});
+            if(!ctx)throw Error('Não foi possível preparar a imagem do PDF.');
+            ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+            const img=await imagemPdfR11(base.src);
+            if(img.naturalWidth!==1654||img.naturalHeight!==2339)throw Error('A matriz da página '+(i+1)+' está fora do padrão.');
+            ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+            ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            // Renderização dos SVGs originais, incluindo textoLength, pesos e alinhamentos.
+            for(const svg of svgs){
+              const copia=svg.cloneNode(true);
+              copia.removeAttribute('style');copia.setAttribute('width',canvas.width);copia.setAttribute('height',canvas.height);
+              const xml=new XMLSerializer().serializeToString(copia);
+              const url=URL.createObjectURL(new Blob([xml],{type:'image/svg+xml;charset=utf-8'}));
+              try{ctx.drawImage(await imagemPdfR11(url),0,0,canvas.width,canvas.height);}
+              finally{URL.revokeObjectURL(url);}
+            }
+            // A data é uma caixa com z-index superior na impressão original.
+            for(const box of divs)pintarDataPdfR11(ctx,box,pagina,canvas);
+            paginas.push(await pdfRgbR11(canvas));
+          }
+          if(!continuar())throw Error('A conferência foi interrompida. Gere novamente a escala.');
+          const pdf=pdfArquivoR11(paginas);
+          if(pdf.size>10*1024*1024)throw Error('O PDF de teste excedeu 10 MB. Utilize o gerador habitual.');
+          return pdf;
+        }finally{canvas.width=canvas.height=1;host.remove();}
+      }
+      function baixarPdfTesteR11(blob,data){
+        const url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;a.download='Escala_Cia_FT_TESTE_R11_'+data+'.pdf';a.style.display='none';
+        document.body.append(a);
+        try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      }
+      async function gerarPdfR11(teste=false){
+        if(!formData||btnPdf.disabled||teste&&!epGestorClienteFt())return;
         limparPdfProntoR8();
         const f=formData,g=APP.sessaoGeracao;btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=editor.inert=true;
         msg.textContent='Conferindo audiências atualizadas…';
@@ -16410,11 +16539,31 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           editor.inert=false;
           const html=prepararPdfR8();
           if(!html){erroPdfR8(msg.textContent);return;}
+          if(teste){
+            editor.inert=true;
+            msg.textContent='Gerando o PDF de teste local (duas páginas A4)…';
+            const estado=JSON.stringify(formData),data=f.data;
+            const vigente=()=>editor.isConnected&&g===APP.sessaoGeracao&&f===formData&&dataEl.value===data&&estado===JSON.stringify(formData)&&epGestorClienteFt();
+            const pdf=await gerarArquivoPdfR11(html,vigente);
+            if(!vigente())return;
+            baixarPdfTesteR11(pdf,data);
+            msg.textContent='PDF de teste gerado para '+labelDate(data)+'. Compare com o PDF habitual. Nenhuma escala foi publicada.';
+            return;
+          }
           if(abrirPdfR8(html)){msg.textContent='PDF gerado.';return;}
           oferecerPdfR8(html);
         }catch(e){if(editor.isConnected&&g===APP.sessaoGeracao)erroPdfR8(e.message||String(e));}
         finally{editor.inert=btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=false;}
-      };btnLoad.onclick=load;
+      }
+      btnPdf.onclick=()=>gerarPdfR11(false);
+      const btnTesteR11=document.getElementById('elabPdfTesteR11');
+      if(btnTesteR11){
+        const espelhar=()=>{btnTesteR11.disabled=btnPdf.disabled||!epGestorClienteFt();};
+        const observador=new MutationObserver(espelhar);
+        observador.observe(btnPdf,{attributes:true,attributeFilter:['disabled']});
+        espelhar();btnTesteR11.onclick=()=>gerarPdfR11(true);
+      }
+      btnLoad.onclick=load;
     }
     function abrirGestaoCiaFt() {
       if (!APP.usuario) return;
