@@ -16169,7 +16169,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         linhas('depoimento',139,824,1584,6,'Depoimentos');
         return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
-      function print(winR6){
+      function prepararPdfR8(){
+        msg.textContent='';
         if(formData&&!selecionado5(cargos5[0])){
           const campo=editor.querySelector('[data-cargo="elab"]');
           msg.textContent='Selecione o Elaborador em Assinaturas antes de gerar o PDF.';
@@ -16177,7 +16178,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           campo.nextElementSibling.style.color='#ad1325';
           campo.scrollIntoView({block:'center'});campo.focus();return;
         }
-        if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
+        if(!formData||!prepararDemais())return null;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
         const vazias=equipesExtrasVaziasR4();
         if(vazias.length){msg.textContent='PDF bloqueado. Preencha o efetivo ou remova a equipe extra: '+vazias.join(', ')+'.';msg.scrollIntoView({block:'center'});return;}
         const semOperacao=operacoesPendentesR4();
@@ -16194,18 +16195,17 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(qv.excesso.length||!vLinhas.length){msg.textContent='Confira o Quadro de Viaturas: '+(qv.excesso.join(', ')||'cadastro vazio');editor.querySelector('#vtrEscalaR2').scrollIntoView();return;}
         if(alerta11.dataset.inconsistenciasR4==='1'){
           alerta11.scrollIntoView({block:'start'});
-          if(!window.confirm('Há inconsistências na escala. Confira a lista em vermelho abaixo de GERAR PDF.\n\nDeseja gerar o PDF mesmo assim?'))return;
+          if(!window.confirm('Há inconsistências na escala. Confira a lista em vermelho abaixo de GERAR PDF.\n\nDeseja gerar o PDF mesmo assim?')){msg.textContent='Geração cancelada. Confira as inconsistências abaixo de GERAR PDF.';return null;}
         }
-        const win=winR6||window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}if(winR6)win.document.open();
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const image1='escala-base-p1.png?v=20261229r24',image2='escala-base-p2.png?v=20261229r24';
+        const image1=clean(new URL('escala-base-p1.png?v=20261229r24',document.baseURI).href),image2=clean(new URL('escala-base-p2.png?v=20261229r24',document.baseURI).href);
         const box=(x,y,w,h,html,style='')=>`<div style="position:absolute;left:${x/827*100}%;top:${y/1169*100}%;width:${w/827*100}%;height:${h/1169*100}%;overflow:hidden;white-space:pre-wrap;font:7.3pt Arial,sans-serif;line-height:1.12;padding:1px 2px;${style}">${html}</div>`;
         const lines=(key)=>clean(formData[key]||'').replace(/\n/g,'<br>');
         const dt=new Date(formData.data+'T12:00:00Z'),meses=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],dias=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
         const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${qv.svgPdf}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${box(69,654,687,95,lines('cursos'))}</div>`;
-        win.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`);win.document.close();
+        return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`;
       }
       btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
         editor.inert=btnDelete.disabled=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
@@ -16259,21 +16259,58 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function agenda9(){cancelAnimationFrame(frame9);frame9=requestAnimationFrame(()=>{if(formData&&editor.querySelector('#resumo9'))resumo9();});}
       editor.addEventListener('change',agenda9);
       editor.addEventListener('input',e=>{if(e.target.matches('[data-field],#licR4 input,[data-op-team] input,[data-item],[data-anterior]'))agenda9();});
+      // R8: consulta e validações na página da escala. O PDF só é aberto com
+      // HTML pronto, sem janela intermediária nem teste prematuro do DOM.
+      let pdfProntoR8=null;
+      function limparPdfProntoR8(){
+        pdfProntoR8=null;
+        const b=msg.parentElement?.querySelector('#elabAbrirPdfR8');if(b)b.remove();
+      }
+      function abrirPdfR8(html){
+        const win=window.open('','_blank');if(!win)return false;
+        try{win.document.open();win.document.write(html);win.document.close();return true;}
+        catch(e){try{win.close();}catch(_){}throw e;}
+      }
+      function erroPdfR8(texto){
+        msg.textContent=texto||'Não foi possível gerar o PDF. Confira os dados e tente novamente.';
+        mostrarToastFt('PDF NÃO GERADO',msg.textContent,'erro');
+        msg.scrollIntoView({block:'center'});
+      }
+      function oferecerPdfR8(html){
+        pdfProntoR8={html,form:formData,estado:JSON.stringify(formData),data:dataEl.value,geracao:APP.sessaoGeracao,ate:Date.now()+60000};
+        const b=document.createElement('button');b.id='elabAbrirPdfR8';b.type='button';b.className='btn-page';b.textContent='ABRIR PDF';b.style.marginTop='8px';
+        msg.insertAdjacentElement('afterend',b);
+        msg.textContent='Escala conferida. O navegador bloqueou a abertura automática. Clique em ABRIR PDF.';
+        b.onclick=()=>{
+          const p=pdfProntoR8;
+          if(!p||!editor.isConnected||p.geracao!==APP.sessaoGeracao||p.form!==formData||p.data!==dataEl.value||p.estado!==JSON.stringify(formData)||Date.now()>p.ate){
+            limparPdfProntoR8();erroPdfR8('A escala foi alterada ou a conferência expirou. Clique novamente em GERAR PDF.');return;
+          }
+          try{
+            if(!abrirPdfR8(p.html)){erroPdfR8('O navegador bloqueou o PDF. Permita pop-ups deste site e clique em ABRIR PDF.');return;}
+            limparPdfProntoR8();msg.textContent='PDF gerado.';
+          }catch(e){erroPdfR8('Não foi possível abrir o PDF: '+(e.message||String(e)));}
+        };
+        msg.scrollIntoView({block:'center'});
+      }
       btnPdf.onclick=async()=>{
         if(!formData||btnPdf.disabled)return;
-        const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
-        win.document.write('<p>Conferindo audiências atualizadas…</p>');
+        limparPdfProntoR8();
         const f=formData,g=APP.sessaoGeracao;btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=editor.inert=true;
+        msg.textContent='Conferindo audiências atualizadas…';
         try{
           const r=await chamarApi('dados_depoimentos_escala_r6',{data:f.data},{semCache:true});
-          if(g!==APP.sessaoGeracao||f!==formData||!editor.isConnected){win.close();return;}
-          if(!r?.ok||!depMesclarEscalaR6(formData,r.dados))throw Error(r?.erro||'Não foi possível confirmar as audiências. PDF bloqueado.');
+          if(g!==APP.sessaoGeracao||f!==formData||!editor.isConnected)return;
+          if(!r?.ok||!depMesclarEscalaR6(formData,r.dados))throw Error('Não foi possível confirmar as audiências. '+(r?.erro||r?.dados?.erro||'Confira a conexão e a versão da API.'));
           formData.depoConsultadosR6=true;
           const ul=editor.querySelector('#depListaEscalaR6');
           if(ul){ul.innerHTML=asArray(formData.depoimentos).map((x,i)=>'<li>'+esc(x.texto)+(x.origemR6==='CADASTRO'?' <small> · Audiência registrada</small>':depAdmR6()?' <button type="button" class="btn-page" data-remove-depo="'+i+'">REMOVER</button>':'')+'</li>').join('');ul.querySelectorAll('[data-remove-depo]').forEach(b=>b.onclick=()=>{formData.depoimentos.splice(Number(b.dataset.removeDepo),1);formData.depoimento=formData.depoimentos.map(x=>x.texto).join('\n');renderEditor();});}
-          editor.inert=false;print(win);
-          if(!win.closed&&!win.document.querySelector('.page'))win.close();
-        }catch(e){win.close();msg.textContent=e.message||String(e);}
+          editor.inert=false;
+          const html=prepararPdfR8();
+          if(!html){erroPdfR8(msg.textContent);return;}
+          if(abrirPdfR8(html)){msg.textContent='PDF gerado.';return;}
+          oferecerPdfR8(html);
+        }catch(e){if(editor.isConnected&&g===APP.sessaoGeracao)erroPdfR8(e.message||String(e));}
         finally{editor.inert=btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=false;}
       };btnLoad.onclick=load;
     }
