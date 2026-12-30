@@ -14301,12 +14301,33 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         });
       }
       function idsDemaisSelecionados15(){return new Set(asArray(formData.demaisV2?.listas).flat().map(r=>chaveRE(r?.re)).filter(Boolean));}
-      function textoBtlVisivel15(){
+      // A classificação permanece no registro interno para a conciliação de
+      // afastamentos; o formulário e o PDF exibem apenas a identificação.
+      function identificacaoBtlR5(v){
+        const raw=String(v||'').trim(),partes=raw.split(/\s*\|\s*/);
+        const comRe=partes.find(t=>/\b\d{5,7}(?:-[0-9A-Za-z])?\b/.test(t));
+        const id=comRe?.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/)?.[0],p=id&&porRE(id);
+        if(p)return fullName(p);
+        return (comRe||partes[0]||'').replace(/(?:à|a)\s+disposi[cç][aã]o\s+(?:do\s+)?(?:batalh[aã]o|btl)/gi,'').replace(/^[\s:;|—–-]+|[\s:;|—–-]+$/g,'').trim();
+      }
+      function linhasBtlVisiveisR5(){
         const usados=idsDemaisSelecionados15();
         return String(formData.btalhao||'').split(/\r?\n/).filter(v=>{
           const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
           return !ids.some(id=>usados.has(chaveRE(id)));
-        }).join('\n');
+        });
+      }
+      function textoBtlVisivel15(){return linhasBtlVisiveisR5().map(identificacaoBtlR5).filter(Boolean).join('\n');}
+      function editarBtlR5(texto){
+        const visiveis=linhasBtlVisiveisR5(),usados=idsDemaisSelecionados15(),ocultos=String(formData.btalhao||'').split(/\r?\n/).filter(v=>{
+          const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
+          return ids.some(id=>usados.has(chaveRE(id)));
+        });
+        const linhas=String(texto||'').split(/\r?\n/).filter(v=>v.trim()).map(v=>{
+          const id=identificacaoBtlR5(v),i=visiveis.findIndex(x=>identificacaoBtlR5(x)===id);
+          return i<0?v:visiveis.splice(i,1)[0];
+        });
+        return [...linhas,...ocultos].filter(Boolean).join('\n');
       }
       function atualizarCampoBtlVisivel15(){
         const el=editor.querySelector('[data-field="btalhao"]');
@@ -14444,11 +14465,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         editor.querySelectorAll('[data-adm-cell],[data-op-pol],[data-op-pol0],[data-op-pol1],[data-field="comando"],[data-field="folgas"],[data-field="afastamentos"],[data-field="cursos"]').forEach(el=>el.addEventListener('change',atualizarDemais));
         const btl=editor.querySelector('[data-field="btalhao"]');
         if(btl)btl.addEventListener('change',()=>{
-          const usados=idsDemaisSelecionados15(),ocultos=String(formData.btalhao||'').split(/\r?\n/).filter(v=>{
-            const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-            return ids.some(id=>usados.has(chaveRE(id)));
-          });
-          formData.btalhao=[btl.value, ...ocultos].filter(Boolean).join('\n');
+          formData.btalhao=editarBtlR5(btl.value);
           atualizarDemais();
         });
         atualizarDemais();
@@ -15436,6 +15453,22 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           });
         }
       }
+      function fonteCelulaR5(ctx,valor,largura,padrao){
+        const texto=String(valor||'').trim();
+        ctx.font=padrao+'px Arial';
+        const m=ctx.measureText(texto),medida=Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0));
+        if(!medida||medida<=largura)return padrao;
+        // Arredondar para baixo, com margem para variações de rasterização.
+        let tam=Math.max(0.001,Math.floor(padrao*(largura-1)/medida*1000)/1000);
+        // Verificar a dimensão efetiva da fonte reduzida, inclusive em textos extensos.
+        for(let i=0;i<5;i++){
+          ctx.font=tam+'px Arial';
+          const ajustada=ctx.measureText(texto),w=Math.max(ajustada.width,(ajustada.actualBoundingBoxLeft||0)+(ajustada.actualBoundingBoxRight||0));
+          if(w<=largura-0.5)break;
+          tam=Math.max(0.001,Math.floor(tam*(largura-1)/w*1000)/1000);
+        }
+        return tam;
+      }
       function pdf6(){
         const ctx=document.createElement('canvas').getContext('2d'),partes=[],falhas=[];
         function bloco(k,x,x2,y,max,linhas){
@@ -15470,22 +15503,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         for(const [k,y,titulo] of [['Tatico',1538,'FT'],['Rocam',1676,'ROCAM'],['Adm',1814,'Administração']]){
           const campo='alteracoes'+k;
           const originais=[...linhas6(formData[campo]),...linhas6(formData[campo+'Info'])];
-          let linhas=[],tam=14;
-          for(;tam>=12;tam-=0.5){
-            ctx.font=tam+'px Arial';
-            linhas=[];
-            for(const linha of originais){
-              let atual='';
-              for(const palavra of linha.trim().split(/\s+/)){
-                if(atual&&ctx.measureText(atual+' '+palavra).width>1350){linhas.push(atual);atual='';}
-                atual=atual?atual+' '+palavra:palavra;
-              }
-              linhas.push(atual);
-            }
-            if(linhas.length<=5&&linhas.every(v=>ctx.measureText(v).width<=1350))break;
-          }
-          if(tam<12){falhas.push('Alterações '+titulo+': reduza o texto para caber nas cinco linhas da matriz.');continue;}
-          linhas.forEach((v,i)=>partes.push(`<text x="147" text-anchor="start" y="${y+11.5+tam*.34+23*i}" font-size="${tam}">${esc(v)}</text>`));
+          if(originais.length>5){falhas.push('Alterações '+titulo+': '+originais.length+' lançamentos para as cinco linhas da matriz.');continue;}
+          originais.forEach((v,i)=>{
+            const tam=fonteCelulaR5(ctx,v,1350,14);
+            partes.push(`<text x="147" text-anchor="start" y="${y+11.5+tam*.34+23*i}" font-size="${tam}">${esc(v.trim())}</text>`);
+          });
         }
         return {falhas,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" text-anchor="middle" fill="#111">${partes.join('')}</g></svg>`};
       }
@@ -15519,6 +15541,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         <div class="state-card" style="margin-top:12px"><strong>Fontes consultadas</strong><p>${esc((formData.fontes||[]).join(' · '))}</p>${(formData.alertas||[]).length?'<strong>Conferir</strong><ul>'+formData.alertas.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Sem alertas automáticos registrados.</p>'}</div>`;
         editor.querySelectorAll('[data-field]').forEach(el=>el.addEventListener('input',()=>{
           const campo=el.dataset.field;
+          if(campo==='btalhao')return; // preservar os registros internos e os policiais empenhados em Demais Escalas
           if(['alteracoesTatico','alteracoesRocam'].includes(campo)){
             const controle=formData.controle6;
             controle.alteracoesManuais??={};
@@ -15851,12 +15874,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         for(const [k,titulo] of Object.entries(circ6))ler(f['folgas_'+k],2,'Folgas · '+titulo);
         f.licR4.forEach((r,j)=>identificar(r.nome,1,'Licenças e afastamentos · linha '+(j+1)+' · '+r.tipo));
-        const emDemais=new Set(f.demaisV2.listas.flat().map(r=>chaveRE(r.re)).filter(Boolean));
-        const btlVisivel=String(f.btalhao||'').split(/\r?\n/).filter(t=>{
-          const ids=t.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-          return !ids.some(id=>emDemais.has(chaveRE(id)));
-        }).join('\n');
-        ler(btlVisivel,1,'À disposição do BTL',0);
+        ler(textoBtlVisivel15(),1,'À disposição do BTL');
         ler(f.cursos,3,'Cursos e estágios',1);
         const n=[0,0,0,0,reg.size];
         for(const [id,locais] of reg){
@@ -16000,8 +16018,16 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         demais(0,139,824);
         demais(1,824,1513);
-        linhas('osTatico',139,824,1377,8,'Ordens de Serviço FT');
-        linhas('osRocam',824,1513,1377,8,'Ordens de Serviço ROCAM');
+        function ordensR5(campo,x,x2,y,n,rotulo){
+          const rows=linhas6(formData[campo]);
+          if(rows.length>n){avisos.push(rotulo+': '+rows.length+' lançamentos para '+n+' espaços.');return;}
+          rows.forEach((v,i)=>{
+            const tam=fonteCelulaR5(ctx,v,x2-x-16,17);
+            partes.push(`<text x="${x+8}" y="${y+(i+.5)*23.05+tam*5.8/17}" text-anchor="start" font-size="${tam}">${esc(v.trim())}</text>`);
+          });
+        }
+        ordensR5('osTatico',139,824,1377,8,'Ordens de Serviço FT');
+        ordensR5('osRocam',824,1513,1377,8,'Ordens de Serviço ROCAM');
         linhas('depoimento',139,824,1584,6,'Depoimentos');
         return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
