@@ -7595,6 +7595,18 @@ Banco de dados: Google Sheets.
 #appScreen #appConteudo .page-wrap table tbody td{font-size:13px!important;line-height:1.4!important}
 @media(max-width:560px){#appScreen #appConteudo .page-wrap .page-header h1{font-size:21px!important}}
 </style>
+<style>
+.dep-r6-form label{display:grid;gap:5px;font-size:13px;font-weight:700}
+.dep-r6-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin:10px 0}
+.dep-r6-grid[hidden]{display:none!important}
+.dep-r6-person{display:flex;align-items:center;gap:8px;margin:7px 0}
+.dep-r6-person select{flex:1;min-width:0}
+.dep-r6-person button{min-width:38px}
+.dep-r6-form input,.dep-r6-form select{width:100%;min-width:0}
+.dep-r6-card{margin:12px 0;padding:15px;border:1px solid #d1d9e1;border-radius:14px;background:#f7f9fb;overflow-wrap:anywhere}
+.dep-r6-card p{margin:8px 0}.dep-r6-card ul{padding-left:22px}
+.dep-r6-pendente{border-left:4px solid #ac2839;color:#8a1423;background:#fff1f2;padding:12px;border-radius:8px;margin-bottom:12px;font-weight:700}
+</style>
 </head>
 
 <body>
@@ -7759,6 +7771,109 @@ Banco de dados: Google Sheets.
     }
 
 
+    // V1.5.2 R6 — Depoimentos / Audiências.
+    let depGateR6=false,depToastR6=null;
+    const depEscR6=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const depReR6=v=>String(v||'').split('-')[0].replace(/\D/g,'').slice(0,6);
+    const depNomeR6=p=>[p.postoGrad,p.re,p.nomeGuerra||p.nome].filter(Boolean).join(' ');
+    const depDataR6=v=>String(v||'').replace(/^(\d{4})-(\d\d)-(\d\d)$/,'$3/$2/$1');
+    function depAdmR6(){
+      const p=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      return ['AUX_ADM','AUX_ADM_FT','AUXILIAR_ADM_FT','AUXILIAR_ADMINISTRATIVO','ENC_ADM','ENC_ADM_FT','ENCARREGADO_ADM_FT','ENCARREGADO_ADMINISTRATIVO','GESTOR','GESTOR_FT','GESTOR_TEC_FT','GESTOR_TECNICO_FT','GESTOR_TECNICO','ADM_GERAL','ADMINISTRADOR_GERAL','ACESSO_TOTAL'].includes(p);
+    }
+    async function depApiR6(acao,dados){
+      const r=await chamarApi(acao,dados?{dados:JSON.stringify(dados)}:{},{semCache:true});
+      if(!r?.ok)throw Error(r?.erro||'Não foi possível consultar Depoimentos/Audiências.');
+      return r.dados;
+    }
+    function depBloquearR6(v){
+      if(v&&!depGateR6){avisosCancelarAlertaFt();pararMonitorAvisosObrigatorios();}
+      depGateR6=v;
+      document.querySelectorAll('#appScreen .top-actions button').forEach(b=>{if(b.getAttribute('onclick')!=='sair()')b.disabled=v;});
+    }
+    function depResetR6(){if(depToastR6){depToastR6.fechar(false);depToastR6=null;}depBloquearR6(false);}
+    function depEntradaR6(info){
+      if(info?.ok&&info.pendentes===0){depBloquearR6(false);abrirHome();setTimeout(iniciarMonitorAvisosObrigatorios,250);return;}
+      depBloquearR6(true);
+      const u=APP.usuario,top=document.getElementById('topUsuarioLogado');if(top)top.textContent=[u.postoGrad,u.nomeGuerra].filter(Boolean).join(' ');
+      document.getElementById('appConteudo').innerHTML='<div class="page-wrap"><div class="page-header"><h1>Depoimentos / Audiências</h1><p>Confira suas audiências e registre as ciências pendentes para continuar.</p><button class="btn-page" onclick="depVerR6()">VER AUDIÊNCIA</button></div></div>';
+      depToastR6=criarToastFt({titulo:info?.ok?'AUDIÊNCIA — CIÊNCIA OBRIGATÓRIA':'CONFERÊNCIA DE AUDIÊNCIAS',texto:info?.ok?'Você possui '+info.pendentes+' audiência(s) com ciência pendente. Consulte os dados e registre sua ciência.':'Não foi possível confirmar suas pendências. Clique para consultar novamente.',tipo:'atencao',obrigatorio:true,persistente:true,bloquearFechamento:true,acoes:[{rotulo:'VER AUDIÊNCIA',resultado:true,primaria:true}],aoResponder:ok=>{depToastR6=null;if(ok&&APP.usuario)abrirDepoimentosR6();}});
+    }
+    function depVerR6(){if(depToastR6){const t=depToastR6;depToastR6=null;t.fechar(false);}abrirDepoimentosR6();}
+    function depFormR6(host,efetivo,fixa,atual,salvou){
+      const e=depEscR6,lista=efetivo.slice().sort(ordenarConsultaEfetivoHierarquiaReal);
+      const opt='<option value="">Selecione o policial</option>'+lista.map(p=>'<option value="'+e(p.re)+'">'+e(depNomeR6(p))+'</option>').join('');
+      host.innerHTML='<form class="dep-r6-form"><div class="elab-note">Selecione todos os policiais citados nesta audiência.</div><div data-dep-pessoas></div><button type="button" class="btn-page" data-add>+ ADICIONAR POLICIAL</button><div class="dep-r6-grid"><label>Data<input name="data" type="date" required '+(fixa?'readonly':'')+'></label><label>Horário<input name="hora" type="time" required></label><label>Modalidade<select name="tipo"><option value="PRESENCIAL">Presencial</option><option value="VIRTUAL">Virtual</option></select></label><label>Processo Nº<input name="processo" required maxlength="200" autocomplete="off"></label></div><div data-pres class="dep-r6-grid"><label>Local (Fórum, DP, Batalhão etc.)<input name="local" maxlength="1500"></label><label>Endereço<input name="endereco" maxlength="1500"></label></div><div data-virt class="dep-r6-grid"><label>Link da audiência<input name="link" type="url" maxlength="1500" placeholder="https://"></label></div><button type="submit" class="btn-page">'+(atual?'SALVAR ALTERAÇÕES':'REGISTRAR AUDIÊNCIA')+'</button> <span data-msg role="status"></span></form>';
+      const f=host.querySelector('form'),n=f.elements,container=f.querySelector('[data-dep-pessoas]');
+      const adicionar=re=>{const row=document.createElement('div');row.className='dep-r6-person';row.innerHTML='<select aria-label="Policial" required>'+opt+'</select><button type="button" class="btn-page" aria-label="Remover policial">×</button>';const s=row.querySelector('select');s.value=lista.find(p=>depReR6(p.re)===depReR6(re))?.re||'';row.querySelector('button').onclick=()=>{if(container.children.length>1)row.remove();};container.appendChild(row);};
+      (atual?.envolvidos?.length?atual.envolvidos:[{}]).forEach(x=>adicionar(x.re));
+      f.querySelector('[data-add]').onclick=()=>adicionar('');
+      n.data.value=fixa||atual?.data||'';n.hora.value=atual?.hora||'';n.tipo.value=atual?.tipo||'PRESENCIAL';n.processo.value=atual?.processo||'';n.local.value=atual?.local||'';n.endereco.value=atual?.endereco||'';n.link.value=atual?.link||'';
+      const alternar=()=>{const pres=n.tipo.value==='PRESENCIAL';f.querySelector('[data-pres]').hidden=!pres;f.querySelector('[data-virt]').hidden=pres;n.local.required=n.endereco.required=pres;n.link.required=!pres;};
+      n.tipo.onchange=alternar;alternar();
+      f.onsubmit=async ev=>{
+        ev.preventDefault();if(depGateR6)return;
+        const res=[...container.querySelectorAll('select')].map(x=>x.value),m=f.querySelector('[data-msg]'),b=f.querySelector('[type=submit]');
+        if(new Set(res.map(depReR6)).size!==res.length){m.textContent='Não repita policiais.';return;}
+        if(atual&&!await confirmarToastFt('ALTERAR AUDIÊNCIA?','Os policiais envolvidos deverão registrar ciência novamente.',{confirmar:'SALVAR ALTERAÇÕES',cancelar:'CANCELAR'}))return;
+        b.disabled=true;
+        try{const g=APP.sessaoGeracao;const r=await depApiR6('registrar_depoimento_r6',{id:atual?.id,rev:atual?.rev,res,data:fixa||n.data.value,hora:n.hora.value,tipo:n.tipo.value,processo:n.processo.value,local:n.local.value,endereco:n.endereco.value,link:n.link.value});if(!r?.confirmado)throw Error('Registro não confirmado.');if(g!==APP.sessaoGeracao||!f.isConnected)return;mostrarToastFt('AUDIÊNCIA REGISTRADA','Registro salvo. Os policiais citados deverão dar ciência.','sucesso');await salvou();}
+        catch(err){m.textContent=err.message||String(err);}finally{b.disabled=false;}
+      };
+    }
+    async function abrirDepoimentosR6(){
+      if(!APP.usuario)return;
+      const g=APP.sessaoGeracao,app=document.getElementById('appConteudo');
+      window.scrollTo(0,0);
+      app.innerHTML='<div class="page-wrap" id="depPaginaR6"><div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Sistema Cia FT</div><h1>DEPOIMENTOS / AUDIÊNCIAS</h1><p>Registro, consulta e ciência individual.</p></div><button class="btn-page" onclick="abrirHome()" '+(depGateR6?'disabled':'')+'>VOLTAR</button></div></div><div id="depCorpoR6" aria-live="polite">Consultando audiências…</div></div>';
+      const h=document.getElementById('depCorpoR6');
+      try{
+        const d=await depApiR6('dados_depoimentos_r6');if(g!==APP.sessaoGeracao||!h.isConnected)return;
+        if(depGateR6&&d.pendentes===0){depBloquearR6(false);h.closest('#depPaginaR6').querySelector('.page-header button').disabled=false;setTimeout(iniciarMonitorAvisosObrigatorios,250);}
+        if(d.pendentes>0){depBloquearR6(true);h.closest('#depPaginaR6').querySelector('.page-header button').disabled=true;}
+        const adm=d.perfil==='ADM',e=depEscR6;
+        h.innerHTML=(depGateR6?'<div class="dep-r6-pendente">Ciências pendentes: '+d.pendentes+'. Confirme cada audiência para liberar a navegação.</div>':'')+
+          (adm&&!depGateR6?'<section class="modal-card"><h2>Registrar audiência</h2><div id="depFormHostR6"></div></section>':'')+
+          '<section class="modal-card" style="margin-top:12px"><h2>Audiências</h2><div data-lista></div></section>';
+        if(adm&&!depGateR6)depFormR6(h.querySelector('#depFormHostR6'),d.efetivo,null,null,abrirDepoimentosR6);
+        const l=h.querySelector('[data-lista]'),lista=d.lista.slice().sort((a,b)=>Number(b.minhaPendente)-Number(a.minhaPendente)||(a.data+' '+a.hora).localeCompare(b.data+' '+b.hora));
+        if(!lista.length)l.textContent='Nenhuma audiência localizada para seu perfil.';
+        lista.forEach(a=>{
+          const card=document.createElement('article');card.className='dep-r6-card';const ativo=!['CANCELADO','CANCELADA','EXCLUIDO','EXCLUÍDO','INATIVO'].includes(a.status);
+          const participantes=a.envolvidos.slice().sort(ordenarConsultaEfetivoHierarquiaReal);
+          card.innerHTML='<h3>'+e(depDataR6(a.data))+' · '+e(a.hora)+' · '+e(a.tipo==='VIRTUAL'?'Virtual':'Presencial')+(ativo?'':' · CANCELADA')+'</h3><p><strong>Processo Nº:</strong> '+e(a.processo||'Não informado')+'</p>'+
+            (a.tipo==='VIRTUAL'?'<p><strong>Link:</strong> '+(/^https?:\/\/[^\s]+$/i.test(a.link)?'<a href="'+e(a.link)+'" target="_blank" rel="noopener noreferrer">'+e(a.link)+'</a>':e(a.link))+'</p>':'<p><strong>Local:</strong> '+e(a.local)+'</p><p><strong>Endereço:</strong> '+e(a.endereco)+'</p>')+
+            '<p><strong>Policiais envolvidos</strong></p><ul>'+participantes.map(x=>'<li>'+e(depNomeR6(x))+(adm||depReR6(x.re)===depReR6(APP.usuario.re)?' — '+(x.ciente?'<strong style="color:#17683b">CIENTE'+(x.ciencia?' · '+e(x.ciencia):'')+'</strong>':'<strong style="color:#9f2636">PENDENTE</strong>'):'')+'</li>').join('')+'</ul>'+
+            (adm?'<p><strong>Controle de ciências:</strong> '+participantes.filter(x=>x.ciente).length+' ciente(s) · '+participantes.filter(x=>!x.ciente).length+' pendente(s)</p>':'')+
+            (a.minhaPendente?'<button type="button" class="btn-page" data-ciencia>CIENTE</button> ':'')+
+            (adm&&ativo&&!depGateR6?'<button type="button" class="btn-page" data-editar>EDITAR</button> <button type="button" class="btn-page" data-cancelar>CANCELAR AUDIÊNCIA</button>':'')+'<p data-erro role="status"></p><div data-editor></div>';
+          l.appendChild(card);
+          const executar=async(b,acao)=>{b.disabled=true;try{const r=await depApiR6(acao,{id:a.id,rev:a.rev});if(!r?.confirmado)throw Error('Operação não confirmada.');if(g!==APP.sessaoGeracao||!card.isConnected)return;await abrirDepoimentosR6();}catch(err){card.querySelector('[data-erro]').textContent=err.message||String(err);b.disabled=false;}};
+          const ciencia=card.querySelector('[data-ciencia]');if(ciencia)ciencia.onclick=()=>executar(ciencia,'confirmar_ciencia_depoimento_r6');
+          const editar=card.querySelector('[data-editar]');if(editar)editar.onclick=()=>depFormR6(card.querySelector('[data-editor]'),d.efetivo,null,a,abrirDepoimentosR6);
+          const cancelar=card.querySelector('[data-cancelar]');if(cancelar)cancelar.onclick=async()=>{if(await confirmarToastFt('CANCELAR AUDIÊNCIA?','A audiência será retirada da escala e as ciências pendentes serão liberadas.',{confirmar:'CANCELAR AUDIÊNCIA',cancelar:'VOLTAR'}))executar(cancelar,'cancelar_depoimento_r6');};
+        });
+      }catch(err){if(h.isConnected)h.innerHTML='<p role="alert">'+depEscR6(err.message||String(err))+'</p><button class="btn-page" onclick="abrirDepoimentosR6()">TENTAR NOVAMENTE</button>';}
+    }
+    // A ciência bloqueia as rotas existentes, inclusive ações do cabeçalho.
+    document.addEventListener('click',ev=>{
+      if(!depGateR6)return;
+      const el=ev.target.closest('button,a,[onclick]');
+      if(!el||!el.closest('#appScreen'))return;
+      if(el.closest('#depPaginaR6')||el.getAttribute('onclick')==='sair()'||el.getAttribute('onclick')==='depVerR6()')return;
+      ev.preventDefault();ev.stopImmediatePropagation();
+    },true);
+    function depMesclarEscalaR6(form,fonte){
+      if(!fonte?.ok||!Array.isArray(fonte.lista))return false;
+      const anteriores=Array.isArray(form.depoimentos)?form.depoimentos:[],novos=[];
+      fonte.lista.slice().sort((a,b)=>a.hora.localeCompare(b.hora)).forEach(a=>{
+        a.envolvidos.slice().sort(ordenarConsultaEfetivoHierarquiaReal).forEach(p=>novos.push({origemR6:'CADASTRO',id:a.id,re:p.re,tipo:a.tipo,hora:a.hora,texto:depNomeR6(p)+' - '+a.hora.replace(':','h')+' - '+(a.tipo==='VIRTUAL'?'Virtual':'Presencial')}));
+      });
+      const legados=anteriores.filter(x=>x.origemR6!=='CADASTRO'&&!novos.some(n=>depReR6(n.re)===depReR6(x.re)&&n.hora===x.hora&&n.tipo===x.tipo));
+      const legadoTexto=!anteriores.length&&form.depoimento?String(form.depoimento).split('\n').filter(Boolean).map(texto=>({texto})):[]; 
+      form.depoimentos=[...novos,...legados,...legadoTexto];form.depoimento=form.depoimentos.map(x=>x.texto).join('\n');return true;
+    }
+
     function fazerLogin() {
       const login = document.getElementById('loginRE').value.trim();
       const senha = document.getElementById('loginSenha').value.trim();
@@ -7794,12 +7909,12 @@ Banco de dados: Google Sheets.
           document.getElementById('appScreen').classList.remove('hidden');
           window.scrollTo(0, 0);
 
-          abrirHome();
+          depEntradaR6(resp.dados.depoimentosR6);
           ftAuditoriaRegistrarEvento('LOGIN_SUCESSO', {modulo:'LOGIN',pagina:'LOGIN',resultado:'OK'});
           /* A ponte começa logo após a resposta do login: não concorre com a
              autenticação e já fica pronta para o primeiro acesso a uma página. */
           setTimeout(iniciarPonteApiFt, 100);
-          setTimeout(iniciarMonitorAvisosObrigatorios, 250);
+          // O monitor de avisos é iniciado após a conferência obrigatória de audiências.
         })
         .catch(function(err) {
           setBotaoLogin(false);
@@ -7893,6 +8008,7 @@ async function dsPedidoFt(p=null){
 }
 let dsAbaCaixaFt='';
 async function dsCaixaAbrirFt(aba=dsAbaCaixaFt){
+ if(depGateR6)return;
  if(!APP.usuario)return;
  const h=dsPaginaFt('Caixa de Entrada','Solicitações de dispensa, pendências e impressão.','abrirHome()');
  let offset=0,req=0;
@@ -8150,6 +8266,7 @@ async function dsDetalharFt(id){
     }
 
     function abrirHome() {
+      if(depGateR6)return;
       window.scrollTo(0, 0);
       const u = APP.usuario;
 
@@ -9476,6 +9593,8 @@ function epMesclarResenhaFt(payload,auto){
 
     function abrirModulo(id) {
       const modulo = normalizarModuloCliente(id);
+      if(depGateR6&&modulo!=='DEPOIMENTOS_AUDIENCIAS')return;
+      if(modulo==='DEPOIMENTOS_AUDIENCIAS'){abrirDepoimentosR6();return;}
       if(audGesto151)audGesto151.destino=modulo;
       if (modulo === 'AUDITORIA_SISTEMA') { abrirAuditoriaSistemaFt(); return; }
       if (modulo === 'ELABORACAO_ESCALA') { abrirElaboracaoEscalaFt(); return; }
@@ -15515,7 +15634,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(!formData)return;
         const options=police.map(p=>`<option value="${esc(p.re)}">${esc(fullName(p))}</option>`).join('');
         const folgasRows=manuais12();
-        const deps=asArray(formData.depoimentos).map((x,i)=>`<li>${esc(x.texto)} <button type="button" class="btn-page" data-remove-depo="${i}">REMOVER</button></li>`).join('')||'<li>Nenhum depoimento lançado.</li>';
+        const deps=asArray(formData.depoimentos).map((x,i)=>`<li>${esc(x.texto)} ${x.origemR6==='CADASTRO'?'<small> · Audiência registrada</small>':depAdmR6()?'<button type="button" class="btn-page" data-remove-depo="'+i+'">REMOVER</button>':''}</li>`).join('')||'<li>Nenhum depoimento lançado.</li>';
         editor.innerHTML=`<style>
           .elab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.elab-grid label{display:grid;gap:5px;font-weight:800;font-size:12px;color:#43566b}.elab-grid .wide{grid-column:1/-1}.elab-grid textarea,.elab-grid input,.elab-grid select{width:100%;min-height:40px;border:1px solid #d4dbe0;border-radius:9px;padding:9px;font:13px system-ui;color:#17202a;background:#fff}.elab-grid textarea{min-height:76px;resize:vertical}.elab-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:end}.elab-tools label{display:grid;gap:5px;font-weight:800;font-size:12px;color:#43566b}.elab-tools input,.elab-tools select{width:100%;min-height:40px;border:1px solid #d4dbe0;border-radius:9px;padding:8px;font:13px system-ui}.op-section-title{font-size:18px;margin:4px 0 8px;color:#17202a;text-transform:none}.op-section-rocam{margin-top:20px}.op-ft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px}.op-rocam-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:12px}.op-team-fields{display:grid;grid-template-columns:1.1fr 1.2fr 1fr;gap:7px;margin-top:8px}.op-role{display:flex;align-items:center;min-height:38px}.op-rocam-card>label{display:grid;gap:4px;font-size:11px;font-weight:800;color:#43566b;margin:8px 0}.op-rocam-member{display:grid;grid-template-columns:75px 100px 1fr;gap:6px;align-items:center;margin-top:7px;font-size:11px;color:#43566b}.op-rocam-member input,.op-rocam-member select,.op-rocam-card>label input{width:100%;min-height:36px;border:1px solid #d4dbe0;border-radius:8px;padding:7px;font:12px system-ui;background:#fff}.op-source-hidden{display:none}@media(max-width:760px){.op-team-fields{grid-template-columns:1fr}.op-rocam-member{grid-template-columns:70px 1fr}.op-rocam-member select{grid-column:1/-1}}.op-service-list{display:grid;gap:12px}.op-team-card{border:1px solid #d4dbe0;border-radius:14px;background:#fff;padding:12px}.op-team-head{display:grid;grid-template-columns:1fr 1.2fr 1fr 1.1fr;gap:9px;align-items:end;border-bottom:1px solid #e5e9ec;padding-bottom:10px}.op-team-head label,.op-member-row{display:grid;gap:4px;font-size:11px;font-weight:800;color:#43566b}.op-team-head input,.op-team-head select,.op-member-row input,.op-member-row select{width:100%;min-height:38px;border:1px solid #d4dbe0;border-radius:9px;padding:8px;font:13px system-ui;background:#fff;color:#17202a}.op-team-kicker{font-size:10px;color:#697888;font-weight:900;display:block}.op-team-title{font-size:16px;color:#17202a}.op-team-members{display:grid;gap:7px;margin-top:10px}.op-member-row{grid-template-columns:180px 1fr;align-items:center}.op-source-hidden{display:none}@media(max-width:760px){.op-team-head{grid-template-columns:1fr}.op-member-row{grid-template-columns:1fr}}.elab-note{background:#f6f8fa;border:1px dashed #c5cdd3;border-radius:10px;padding:10px;font-size:12px;color:#52606d}.elab-commander-wrap{display:flex;justify-content:center;margin:2px 0 18px}.elab-commander{width:min(100%,560px);display:grid;gap:5px;font-weight:800;font-size:12px;color:#43566b;text-align:center}.elab-commander input{width:100%;min-height:42px;border:1px solid #d4dbe0;border-radius:12px;padding:9px 14px;font:14px system-ui;color:#17202a;background:#fff;text-align:center}.elab-adm-grid{display:grid;grid-template-columns:110px repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}.elab-adm-head,.elab-adm-role,.elab-adm-cell{border:1px solid #d4dbe0;border-radius:10px;background:#fff;padding:9px}.elab-adm-head{display:grid;gap:5px;text-align:center;color:#43566b;font-weight:800;font-size:11px}.elab-adm-head input{width:100%;min-height:38px;text-align:center;border:1px solid #d4dbe0;border-radius:8px;padding:6px;font:13px system-ui}.elab-adm-role{display:flex;align-items:center;font-weight:800;font-size:12px;color:#43566b}.elab-adm-cell select{width:100%;min-height:42px;border:1px solid #d4dbe0;border-radius:9px;padding:8px;font:13px system-ui;background:#fff;color:#17202a}.elab-list{font-size:12px;line-height:1.6}.elab-list li{margin:3px 0}.elab-list .btn-page{margin-left:8px;padding:6px 9px;font-size:10px}@media(max-width:760px){.elab-grid,.elab-tools{grid-template-columns:1fr}.elab-grid .wide{grid-column:auto}}
           #elabEditorFt .mais-grupo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0 12px}
@@ -15530,7 +15649,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         </style>
         ${section('Serviço Administrativo',`<div class="elab-commander-wrap"><label class="elab-commander">Comandante de Cia<input data-field="comando" value="${esc(formData.comando||'')}" autocomplete="off"></label></div>${renderAdminGrid()}<style>#resumo9{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin-top:15px;font-size:13px}#resumo9 table{width:100%;border-collapse:collapse;background:white;color:#172636}#resumo9 caption{text-align:left;font-weight:bold;padding:8px 0}#resumo9 :is(th,td){padding:6px 10px;border:1px solid #dbe1e6;text-align:center}#resumo9 :is(th,td):first-child{text-align:left}#resumo9 th,#resumo9 tbody tr:last-child{background:#edf2f6;font-weight:700}</style><div id="resumo9"></div>`)}
         ${section('Serviço operacional',renderOperationalService()+montarDemais())}
-        ${section('Depoimentos',`<div class="elab-note">A seleção aceita qualquer policial do efetivo, escalado ou não. O lançamento não compõe efetivo nem conta como empenho em equipe.</div><div class="elab-tools" style="margin-top:10px"><label>Policial<select id="depoPol"><option value="">Selecione</option>${options}</select></label><label>Modalidade<select id="depoTipo"><option value="PRESENCIAL">Presencial</option><option value="VIRTUAL">Virtual</option></select></label><label id="depoLocalWrap">Local<input id="depoLocal" placeholder="Local do depoimento"></label><label>Horário<input id="depoHora" type="time"></label></div><button type="button" class="btn-page" id="depoAdd" style="margin-top:10px">ADICIONAR DEPOIMENTO</button><ul class="elab-list">${deps}</ul>`)}
+        ${section('Depoimentos',`<div class="elab-note">${formData.depoConsultadosR6===false?'<strong style="color:#9f2636">Consulta não confirmada. O PDF será bloqueado se a fonte continuar indisponível.</strong><br>':''}Audiências registradas para a data da escala. Não alteram o efetivo, empenho ou folgas. ${depAdmR6()?'O registro de urgência é gravado na mesma base e exige ciência dos citados.':''}</div>${depAdmR6()?'<div id="depUrgenciaR6"></div>':''}<ul class="elab-list" id="depListaEscalaR6">${deps}</ul>`)}
         <section class="modal-card" aria-label="Quadro de viaturas" id="vtrEscalaR2" style="margin-top:12px">${blocoVtr()}</section>
         ${section('Assinaturas',painel5())}
         ${section('Licenças e afastamentos',`<div class="elab-note">Dados do App FT. “À disposição do Batalhão” é lançado no campo próprio. “Restrições Operacionais” devem ser direcionadas manualmente pelo elaborador.</div>${painelLic()}<div class="elab-grid">${textArea('btalhao','À disposição do Batalhão — somente policiais com essa classificação',textoBtlVisivel15(),true,3)}</div>`)}
@@ -15558,14 +15677,13 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         editor.querySelectorAll('[data-adm-cell]').forEach(el=>el.addEventListener('change',()=>{const i=Number(el.dataset.admCell);formData.servicoAdm.manualCells=Array.from(new Set([...(formData.servicoAdm.manualCells||[]),i]));syncAdminFields();}));
         editor.querySelectorAll('[data-adm-cell]').forEach((el,i)=>{el.value=formData.servicoAdm?.celulas?.[i]||'';});
         syncAdminFields();
-        const folgaType=editor.querySelector('#folgaTipo'), depoType=editor.querySelector('#depoTipo');
+        const folgaType=editor.querySelector('#folgaTipo');
         function updateFolgaInputs(){const t=folgaType.value;
           editor.querySelector('#folgaAdd').textContent=['FM','FF'].includes(t)?'Consultar '+t:'Adicionar folga';
           editor.querySelector('#folgaJustWrap').style.display=t==='FC'?'grid':'none';
           editor.querySelector('#folgaSemanaWrap').style.display=t==='ADM'?'grid':'none';
         }
-        function updateDepoLocal(){editor.querySelector('#depoLocalWrap').style.display=depoType.value==='PRESENCIAL'?'grid':'none';}
-        folgaType.onchange=updateFolgaInputs;depoType.onchange=updateDepoLocal;updateFolgaInputs();updateDepoLocal();
+        folgaType.onchange=updateFolgaInputs;updateFolgaInputs();
         const opSel=editor.querySelector('#elabOpDia'),opMod=editor.querySelector('#elabOpModalidade'),teamSel=editor.querySelector('#elabOpEquipe');
         function updateTeams(){
           const kind=opMod.value,anterior=teamSel.value,teams=['FT','ROCAM'].includes(kind)?equipesOperacionaisR4(kind):[];
@@ -15597,7 +15715,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         formData.folgasManuais=formData.folgasManuais.filter(x=>!x.r6||chaveRE(x.re)!==id6(p));
         formData.folgasManuais.push({re:p.re,tipo:t,texto:padrao?t+' — '+(t==='FM'?'Folga Mensal':'Folga Flagrante')+' - '+id:texto,padrao,r6:true});
         renderEditor();msg.textContent='Folga incluída na descrição e no campo de folgas do círculo correspondente.';};
-        editor.querySelector('#depoAdd').onclick=()=>{const p=police.find(x=>String(x.re)===editor.querySelector('#depoPol').value);if(!p){msg.textContent='Selecione o policial.';return;}const tipo=depoType.value,local=editor.querySelector('#depoLocal').value.trim(),hora=editor.querySelector('#depoHora').value;if(tipo==='PRESENCIAL'&&!local){msg.textContent='Informe o local do depoimento presencial.';return;}if(!hora){msg.textContent='Informe o horário do depoimento.';return;}const texto=`${fullName(p)} — ${tipo==='PRESENCIAL'?'Presencial · '+local:'Virtual'} · ${hora}`;formData.depoimentos=asArray(formData.depoimentos);formData.depoimentos.push({re:p.re,tipo,local,hora,texto});formData.depoimento=asArray(formData.depoimentos).map(x=>x.texto).join('\n');renderEditor();msg.textContent='Depoimento incluído. Ele não altera o efetivo nem a escalação.';};
+        const urg=editor.querySelector('#depUrgenciaR6');
+        if(urg)depFormR6(urg,police,formData.data,null,async()=>{
+          const r=await chamarApi('dados_depoimentos_escala_r6',{data:formData.data},{semCache:true});
+          if(!r?.ok||!depMesclarEscalaR6(formData,r.dados))throw Error(r?.erro||'Registro realizado; recarregue a escala para atualizar a lista.');
+          formData.depoConsultadosR6=true;renderEditor();msg.textContent='Audiência registrada e incluída nesta escala.';
+        });
 
         editor.querySelectorAll('[data-remove-depo]').forEach(b=>b.onclick=()=>{formData.depoimentos.splice(Number(b.dataset.removeDepo),1);formData.depoimento=formData.depoimentos.map(x=>x.texto).join('\n');renderEditor();});
         btnSave.disabled=false;btnPdf.disabled=false;
@@ -15783,7 +15906,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }else{
           formData.servicoAdm=importarServicoAdmR3(data.escalaAdm,dkey,byRe,alerts);
         }
-        formData.depoimentos=asArray(formData.depoimentos);formData.folgasManuais=asArray(formData.folgasManuais);
+        formData.depoimentos=asArray(formData.depoimentos);formData.depoConsultadosR6=depMesclarEscalaR6(formData,data.depoimentosR6);formData.folgasManuais=asArray(formData.folgasManuais);
         montarFrota(vi);
         iniciar5(saved);
         if(!Array.isArray(formData.licR4))formData.licR4=lerLic(formData.afastamentos);
@@ -16031,7 +16154,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         linhas('depoimento',139,824,1584,6,'Depoimentos');
         return {avisos,html:`<svg viewBox="0 0 1654 2339" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"><g font-family="Arial,sans-serif" font-size="17" fill="#111">${partes.join('')}</g></svg>`};
       }
-      function print(){
+      function print(winR6){
         if(formData&&!selecionado5(cargos5[0])){
           const campo=editor.querySelector('[data-cargo="elab"]');
           msg.textContent='Selecione o Elaborador em Assinaturas antes de gerar o PDF.';
@@ -16058,7 +16181,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           alerta11.scrollIntoView({block:'start'});
           if(!window.confirm('Há inconsistências na escala. Confira a lista em vermelho abaixo de GERAR PDF.\n\nDeseja gerar o PDF mesmo assim?'))return;
         }
-        const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
+        const win=winR6||window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}if(winR6)win.document.open();
         const clean=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const image1='escala-base-p1.png?v=20261229r24',image2='escala-base-p2.png?v=20261229r24';
         const box=(x,y,w,h,html,style='')=>`<div style="position:absolute;left:${x/827*100}%;top:${y/1169*100}%;width:${w/827*100}%;height:${h/1169*100}%;overflow:hidden;white-space:pre-wrap;font:7.3pt Arial,sans-serif;line-height:1.12;padding:1px 2px;${style}">${html}</div>`;
@@ -16121,7 +16244,23 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function agenda9(){cancelAnimationFrame(frame9);frame9=requestAnimationFrame(()=>{if(formData&&editor.querySelector('#resumo9'))resumo9();});}
       editor.addEventListener('change',agenda9);
       editor.addEventListener('input',e=>{if(e.target.matches('[data-field],#licR4 input,[data-op-team] input,[data-item],[data-anterior]'))agenda9();});
-      btnPdf.onclick=print;btnLoad.onclick=load;
+      btnPdf.onclick=async()=>{
+        if(!formData||btnPdf.disabled)return;
+        const win=window.open('','_blank');if(!win){msg.textContent='Permita pop-ups para gerar a escala.';return;}
+        win.document.write('<p>Conferindo audiências atualizadas…</p>');
+        const f=formData,g=APP.sessaoGeracao;btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=editor.inert=true;
+        try{
+          const r=await chamarApi('dados_depoimentos_escala_r6',{data:f.data},{semCache:true});
+          if(g!==APP.sessaoGeracao||f!==formData||!editor.isConnected){win.close();return;}
+          if(!r?.ok||!depMesclarEscalaR6(formData,r.dados))throw Error(r?.erro||'Não foi possível confirmar as audiências. PDF bloqueado.');
+          formData.depoConsultadosR6=true;
+          const ul=editor.querySelector('#depListaEscalaR6');
+          if(ul){ul.innerHTML=asArray(formData.depoimentos).map((x,i)=>'<li>'+esc(x.texto)+(x.origemR6==='CADASTRO'?' <small> · Audiência registrada</small>':depAdmR6()?' <button type="button" class="btn-page" data-remove-depo="'+i+'">REMOVER</button>':'')+'</li>').join('');ul.querySelectorAll('[data-remove-depo]').forEach(b=>b.onclick=()=>{formData.depoimentos.splice(Number(b.dataset.removeDepo),1);formData.depoimento=formData.depoimentos.map(x=>x.texto).join('\n');renderEditor();});}
+          editor.inert=false;print(win);
+          if(!win.closed&&!win.document.querySelector('.page'))win.close();
+        }catch(e){win.close();msg.textContent=e.message||String(e);}
+        finally{editor.inert=btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=false;}
+      };btnLoad.onclick=load;
     }
     function abrirGestaoCiaFt() {
       if (!APP.usuario) return;
@@ -19964,14 +20103,14 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function verificarAvisosObrigatorios() {
-      if (!APP.usuario || APP.avisoObrigatorioAtualId) return Promise.resolve(null);
+      if (depGateR6 || !APP.usuario || APP.avisoObrigatorioAtualId) return Promise.resolve(null);
       if (APP.avisoObrigatorioConsulta) return Promise.resolve(null);
       if (APP.avisoObrigatorioTimer) clearTimeout(APP.avisoObrigatorioTimer);
       APP.avisoObrigatorioTimer = null;
       APP.avisoObrigatorioConsulta = true;
       return chamarApi('dados_avisos_obrigatorios', {}, { semCache: true })
         .then(function(resp) {
-          if (!APP.usuario || !resp || !resp.ok || !resp.dados || !resp.dados.aviso) return;
+          if (depGateR6 || !APP.usuario || !resp || !resp.ok || !resp.dados || !resp.dados.aviso) return;
           exibirAvisoObrigatorio(resp.dados.aviso);
         })
         .catch(function() {
@@ -23248,6 +23387,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
 
     function sair() {
+      depResetR6();
       ++dsContagemFt; dsMomentoFt=0; dsAbaCaixaFt=''; document.querySelector("#dsCaixaFt span").textContent=""; document.getElementById("dsCaixaFt").setAttribute("aria-label","Caixa de Entrada");
       avisosCancelarAlertaFt();
       fecharVisualizadorPdfEscalaCiaFt();
