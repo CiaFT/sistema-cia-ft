@@ -16075,15 +16075,30 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           }
         }
         for(const [kind,campo,x,x2] of [['FT','tatico',139,824],['ROCAM','rocam',824,1513]]){
-          const ft=kind==='FT',times=formData.horas7?.[kind]||[],teams=parseOperationalTeams(formData[campo],kind,ft?formData.horarioTatico:formData.horarioRocam);
-          const titulo=t=>ft?(t.modalidade==='Ronda de Apoio'?'RONDA DE APOIO':'POLICIAMENTO DE FORÇA TÁTICA'):'POLICIAMENTO DE ROCAM';
-          const titulos=[...new Set(teams.map(titulo))],horas=teams.map((t,i)=>horarioOperacionalR3(times[i]||t.horario,formData.data)),distintas=new Set(horas).size>1;
-          cel(x,x2,594,617,titulos.join(' / ')||(ft?'POLICIAMENTO DE FORÇA TÁTICA':'POLICIAMENTO DE ROCAM'),false,true);
+          const ft=kind==='FT',times=formData.horas7?.[kind]||[],originais=parseOperationalTeams(formData[campo],kind,ft?formData.horarioTatico:formData.horarioRocam);
+          // R7: organização exclusivamente para impressão; preserva o índice de
+          // origem de cada equipe para manter o respectivo horário, prefixo e operação.
+          const efetivos=t=>t.membros.filter(m=>String(m.policial||'').trim()&&!/^[-—_]+$/.test(String(m.policial).trim()));
+          const ftValida=t=>{
+            if(t.modalidade==='Ronda de Apoio')return false;
+            const membros=efetivos(t),comando=membros.find(m=>/comandante|encarregado/i.test(m.funcao));
+            if(membros.length<3||!comando)return false;
+            const re=comando.policial.match(/\b\d{5,7}(?:-[a-z0-9])?\b/i)?.[0],p=re&&porRE(re);
+            const grad=normalizarTexto(p?.postoGrad||comando.policial.split(/\bPM\b/i)[0]);
+            return /\b(?:SGT|SARGENTO|TEN|TENENTE|CAP|CAPITAO|MAJ|MAJOR|CEL|CORONEL)\b/.test(grad);
+          };
+          const agrupadas=originais.map((t,i)=>({t,i,classe:ft?(ftValida(t)?0:efetivos(t).length?1:2):0}));
+          if(ft)agrupadas.sort((a,b)=>a.classe-b.classe||a.i-b.i);
+          const teams=agrupadas.map(v=>v.t),temFT=ft&&agrupadas.some(v=>v.classe===0);
+          const primeiraRA=ft&&temFT?agrupadas.findIndex(v=>v.classe===1):-1;
+          const horas=agrupadas.map(({t,i})=>horarioOperacionalR3(times[i]||t.horario,formData.data)),distintas=new Set(horas).size>1;
+          cel(x,x2,594,617,ft?(temFT?'POLICIAMENTO DE FORÇA TÁTICA':'RONDA DE APOIO'):'POLICIAMENTO DE ROCAM',false,true);
           cel(x,x2,617,640,distintas?horas.map((h,i)=>romanOperational(i)+': '+h).join(' · '):horas[0],false,true);
           if(teams.length>(ft?4:8))avisos.push('Excesso de equipes de '+kind+' na matriz.');
           teams.forEach((t,i)=>{
             const y=ft?[663,801,939,1077][i]:i<8?662+rocamStep*(i===0?0:4+3*(i-1)):0;if(!y)return;
-            const nota=ft?[titulos.length>1?titulo(t):'',...(t.operacoes||[]).map(textoOperacaoR4)].filter(Boolean).join(' · '):['ROCAM '+romanOperational(i),...(t.operacoes||[]).map(textoOperacaoR4)].filter(Boolean).join(' · ');
+            if(ft&&i===primeiraRA)cel(x,x2,y-23,y,'RONDA DE APOIO',false,true);
+            const nota=ft?(t.operacoes||[]).map(textoOperacaoR4).join(' · '):['ROCAM '+romanOperational(i),...(t.operacoes||[]).map(textoOperacaoR4)].filter(Boolean).join(' · ');
             let top=y;
             if(ft){
               cel(139,272,y,y+115,t.viaturas,false,true);
