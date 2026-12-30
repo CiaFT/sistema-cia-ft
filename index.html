@@ -14348,9 +14348,20 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         return valores.map(String).join(' | ');
       }
       function registroDisposicaoBtl15(x){
-        if(x&&(x.disposicaoBtl===true||x.disposicao_btl===true))return true;
-        const t=norm5(textoRegistroAfastamento15(x));
-        return /DISPOSICAO.*\b(BTL|BATALHAO)\b/.test(t);
+        if(!x)return false;
+        const tipo=norm5(x.tipo||x.tipo_afastamento||x.rotulo);
+        return /^(OUT|OUTRO|OUTROS)( |$)/.test(tipo)&&/\bDISPOSICAO\b.*\b(BTL|BATALHAO)\b/.test(norm5(textoRegistroAfastamento15(x)));
+      }
+      function ativosAfastR9(lista,dia){
+        return asArray(lista).filter(x=>!x.cancelado&&!x.cancelado_em&&!/CANCELAD|ANULAD/.test(norm5(x.situacao))&&
+          (!x.inicio||String(x.inicio).slice(0,10)<=dia)&&(!x.termino||String(x.termino).slice(0,10)>=dia));
+      }
+      let afastReaisR9=new Set();
+      function licEspecialBtlR9(r){
+        const id=id6(achar6(r.nome));
+        return registroDisposicaoBtl15({tipo:r.tipo,observacoes:r.obs})||
+          (ehDisposicaoBtl(id)&&/^(OUT|OUTRO|OUTROS)( |$)/.test(norm5(r.tipo))&&
+            !String(r.obs||'').trim()&&!afastReaisR9.has(id));
       }
       let impedimentos,pendencias,atualizarEquipes=()=>{};
       function marcarTexto(map,texto,motivo){
@@ -14368,13 +14379,20 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       function iniciarDemais(data,extra,dkey,ausencias,folgas){
         impedimentos=new Map();
         pendencias=[];
-        const registrosAfast=asArray(extra.afastamentos?.afastamentos||extra.afastamentos?.dados?.afastamentos);
+        const registrosAfast=ativosAfastR9(extra.afastamentos?.afastamentos||extra.afastamentos?.dados?.afastamentos,data.data);
         disposicaoBtl15=new Set(registrosAfast.filter(registroDisposicaoBtl15).map(x=>chaveRE(x.re)).filter(Boolean));
+        afastReaisR9=new Set(registrosAfast.filter(x=>!registroDisposicaoBtl15(x)).map(x=>chaveRE(x.re)).filter(Boolean));
         if(!Array.isArray(data.impedidosDia))pendencias.push('Controle de Folgas e férias');
         if(!extra.resenhas?.ok)pendencias.push('Resenhas');
-        asArray(data.impedidosDia).forEach(x=>impedimentos.set(chaveRE(x.re),x.motivo));
+        asArray(data.impedidosDia).forEach(x=>{
+          const id=chaveRE(x.re);
+          if(ehDisposicaoBtl(id)&&!afastReaisR9.has(id)&&norm5(x.motivo)==='AFASTAMENTO')return;
+          impedimentos.set(id,x.motivo);
+        });
         asArray(data.escalaAdm).forEach(x=>{
           const duty=normalizarTexto(x[dkey]);
+          const id=chaveRE(x.re);
+          if(ehDisposicaoBtl(id)&&!afastReaisR9.has(id)&&/^(AFAST|OUT)( |$)|^AFASTAMENTO|^OUTROS/.test(norm5(duty)))return;
           if(adm6(duty)||/FOLGA|DISPENSA|FERIAS|AFAST|CURSO|^(FF|FM|FC|FOL|DS|LP|FER|LSV|LTS|CEP)$/.test(duty))impedimentos.set(chaveRE(x.re),duty);
         });
         for(const tipo of ['afastamentos','cursos']){
@@ -14383,19 +14401,24 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           for(const x of lista){
             if(x.cancelado||x.cancelado_em||/CANCELAD|ANULAD/.test(normalizarTexto(x.situacao))||x.inicio&&x.inicio.slice(0,10)>data.data||x.termino&&x.termino.slice(0,10)<data.data)continue;
             const motivo=tipo==='cursos'?'Curso':'Afastamento';
-            if(x.re){const id=chaveRE(x.re);if(tipo==='afastamentos'&&disposicaoBtl15.has(id)){impedimentos.delete(id);continue;}impedimentos.set(id,motivo);}
+            if(x.re){const id=chaveRE(x.re);if(tipo==='afastamentos'&&registroDisposicaoBtl15(x))continue;impedimentos.set(id,motivo);}
             else marcarTexto(impedimentos,x.policial||x.nome_guerra,motivo);
           }
         }
-        ausencias.forEach(v=>marcarTexto(impedimentos,v,'Afastamento'));
+        ausencias.forEach(v=>{
+          const m=new Map();marcarTexto(m,v,'Afastamento');
+          for(const [id,motivo] of m)if(!ehDisposicaoBtl(id)||afastReaisR9.has(id))impedimentos.set(id,motivo);
+        });
         folgas.forEach(v=>marcarTexto(impedimentos,v,'Folga'));
         formData.demaisV2??={listas:[[],[]],omitidos:[],anteriores:lados.map(k=>formData[k]||'')};
       }
       function ocupados(){
         const m=new Map(impedimentos);
         for(const id of formData.controle6.omitidos)if(adm6(m.get(id)))m.delete(id);
-        for(const [campo,motivo] of Object.entries({comando:'Comando',afastamentos:'Afastamento',btalhao:'À disposição',folgas:'Folga',cursos:'Curso',tatico:'Força Tática',rocam:'ROCAM'}))
+        for(const [campo,motivo] of Object.entries({comando:'Comando',afastamentos:'Afastamento',folgas:'Folga',cursos:'Curso',tatico:'Força Tática',rocam:'ROCAM'}))
           marcarTexto(m,campo==='folgas'?linhas6(formData.folgas).filter(v=>!Object.values(formData.controle6?.gerados?.folgas||{}).includes(v)).join('\n'):formData[campo],motivo);
+        const btl=new Map();marcarTexto(btl,formData.btalhao,'À disposição');
+        for(const [id,motivo] of btl)if(!ehDisposicaoBtl(id))m.set(id,motivo);
         for(const re of formData.servicoAdm.celulas)if(re)m.set(chaveRE(re),'Administrativo');
         for(const k of grupos6()){
           const geradas=Object.values(formData.controle6?.gerados?.[k]||{});
@@ -14404,22 +14427,21 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         for(const x of formData.folgasManuais)if(x.re)m.set(chaveRE(x.re),'Folga');
         for(const s of editor.querySelectorAll('[data-op-pol],[data-op-pol0],[data-op-pol1]'))if(s.value)m.set(chaveRE(s.value),'Equipe operacional');
         formData.demaisV2.anteriores.forEach(t=>marcarTexto(m,t,'Texto anterior'));
-        // “À disposição do Batalhão” representa disponibilidade, não afastamento.
-        // Só é liberado quem estiver explicitamente classificado nessa condição.
-        for(const p of police)if(ehDisposicaoBtl(p.re))m.delete(chaveRE(p.re));
         return m;
       }
-      function ehDisposicaoBtl(re){
-        const id=chaveRE(re);if(!id)return false;
-        if(disposicaoBtl15.has(id))return true;
-        if(Object.prototype.hasOwnProperty.call(formData.autoBtl15||{},id))return true;
-        const linhas=String(formData.btalhao||'').split(/\r?\n/);
-        return linhas.some(v=>{
-          const ids=v.match(/\b\d{5,7}(?:-[0-9A-Za-z])?\b/g)||[];
-          return ids.some(x=>chaveRE(x)===id)&&/DISPOSI[CÇ][AÃ]O.*\b(BTL|BATALH[AÃ]O)\b/i.test(v);
-        });
+      function ehDisposicaoBtl(re){return disposicaoBtl15.has(chaveRE(re));}
+      function idsDemaisSelecionados15(){
+        // Uma condição especial deixa de aparecer no bloco BTL se houver
+        // qualquer outro lançamento real na escala; depoimento não é empenho.
+        const f=formData,m=new Map();
+        for(const k of ['comando','afastamentos','cursos',...grupos6(),'folgas'])marcarTexto(m,f[k],k);
+        for(const k of ['tatico','rocam'])for(const v of linhas6(f[k]))if(v.includes('|'))marcarTexto(m,v.slice(v.indexOf('|')+1),k);
+        for(const re of asArray(f.servicoAdm?.celulas))if(re)m.set(chaveRE(re),'ADM');
+        for(const t of asArray(f.demaisV2?.anteriores))marcarTexto(m,t,'Demais');
+        for(const r of asArray(f.demaisV2?.listas).flat())if(r.re)m.set(chaveRE(r.re),'Demais');
+        for(const r of asArray(f.folgasManuais))if(r.re)m.set(chaveRE(r.re),'Folga');
+        return new Set([...m.keys()].filter(ehDisposicaoBtl));
       }
-      function idsDemaisSelecionados15(){return new Set(asArray(formData.demaisV2?.listas).flat().map(r=>chaveRE(r?.re)).filter(Boolean));}
       // A classificação permanece no registro interno para a conciliação de
       // afastamentos; o formulário e o PDF exibem apenas a identificação.
       function identificacaoBtlR5(v){
@@ -14584,6 +14606,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         editor.querySelectorAll('[data-adm-cell],[data-op-pol],[data-op-pol0],[data-op-pol1],[data-field="comando"],[data-field="folgas"],[data-field="afastamentos"],[data-field="cursos"]').forEach(el=>el.addEventListener('change',atualizarDemais));
         const btl=editor.querySelector('[data-field="btalhao"]');
         if(btl)btl.addEventListener('change',()=>{
+          const anteriores=new Map(),atuais=new Map();
+          marcarTexto(anteriores,textoBtlVisivel15(),'BTL');marcarTexto(atuais,btl.value,'BTL');
+          const omitidos=new Set(asArray(formData.btlOmitidosR9));
+          for(const id of anteriores.keys())if(ehDisposicaoBtl(id)&&!atuais.has(id))omitidos.add(id);
+          for(const id of atuais.keys())if(ehDisposicaoBtl(id))omitidos.delete(id);
+          formData.btlOmitidosR9=[...omitidos];
           formData.btalhao=editarBtlR5(btl.value);
           atualizarDemais();
         });
@@ -14927,8 +14955,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const lista=resp?.afastamentos||resp?.dados?.afastamentos;
         if(!Array.isArray(lista))return;
         const f=formData,avisos=[],dia=data.data;
-        const ativos=lista.filter(x=>!x.cancelado&&!x.cancelado_em&&!/CANCELAD|ANULAD/.test(norm5(x.situacao))&&
-          (!x.inicio||String(x.inicio).slice(0,10)<=dia)&&(!x.termino||String(x.termino).slice(0,10)>=dia));
+        const ativos=ativosAfastR9(lista,dia);
+        disposicaoBtl15=new Set(ativos.filter(registroDisposicaoBtl15).map(x=>chaveRE(x.re)).filter(Boolean));
+        afastReaisR9=new Set(ativos.filter(x=>!registroDisposicaoBtl15(x)).map(x=>chaveRE(x.re)).filter(Boolean));
+        f.btlOmitidosR9=asArray(f.btlOmitidosR9).filter(ehDisposicaoBtl);
+        f.licR4=f.licR4.filter(r=>!licEspecialBtlR9(r));
         const existentes=new Map();
         for(const x of ativos){const id=chaveRE(x.re);if(!id)continue;if(!existentes.has(id))existentes.set(id,[]);existentes.get(id).push(x);}
         const mesmos=(a,b)=>['tipo','nome','ini','fim','obs'].every(k=>String(a?.[k]||'')===String(b?.[k]||''));
@@ -14952,7 +14983,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const tipo=String(x?.rotulo||x?.tipo||''),detalhe=String(x?.detalhe||x?.observacoes||x?.observacao||'');
           const naFonte=x&&registroDisposicaoBtl15(x);
           const pos=linhasBtl.indexOf(info.linha);
-          if(pos<0){avisos.push('À disposição do BTL: lançamento de RE '+id+' foi editado. Confira o cadastro e o rascunho.');btlEditado.add(id);delete marcadores[id];continue;}
+          if(pos<0){if(naFonte&&!linhasBtl.some(v=>id6(achar6(v))===id)&&!f.btlOmitidosR9.includes(id))f.btlOmitidosR9.push(id);btlEditado.add(id);delete marcadores[id];continue;}
           if(!naFonte){linhasBtl.splice(pos,1);delete marcadores[id];continue;}
           const p=porRE(id),novo=(p?fullName(p):'RE '+id)+' | '+(detalhe||tipo);
           linhasBtl[pos]=novo;info.linha=novo;
@@ -14965,13 +14996,20 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           for(const texto of asArray(f.demaisV2?.anteriores))marcarTexto(mapa,texto,'Demais escalas');
           return mapa.get(id)||'';
         }
-        for(const [id,arr] of existentes){
-          const pm=porRE(id);if(!pm||btlEditado.has(id))continue;
+        for(const [id,todos] of existentes){
+          const pm=porRE(id);if(!pm)continue;
+          const especial=todos.find(registroDisposicaoBtl15);
+          const arr=todos.filter(x=>!registroDisposicaoBtl15(x));
+          if(especial&&!arr.length&&!btlEditado.has(id)&&!f.btlOmitidosR9.includes(id)&&!linhasBtl.some(v=>id6(achar6(v))===id)){
+            const linha=fullName(pm)+' | '+(especial.detalhe||especial.observacoes||especial.observacao||'À disposição do Batalhão');
+            linhasBtl.push(linha);marcadores[id]={id:String(especial.id||''),linha};
+          }
+          if(!arr.length)continue;
           if(arr.length>1){avisos.push('Há '+arr.length+' afastamentos de '+fullName(pm)+' para a data. Confira os períodos.');continue;}
           const x=arr[0],tipo=String(x.rotulo||x.tipo||'Afastamento'),detalhe=String(x.detalhe||x.observacoes||x.observacao||''),desc=norm5(textoRegistroAfastamento15(x));
           const emBtl=registroDisposicaoBtl15(x);
           const temLic=f.licR4.some(r=>id6(achar6(r.nome))===id);
-          const temBtl=linhasBtl.some(v=>id6(achar6(v))===id);
+          const temBtl=!ehDisposicaoBtl(id)&&linhasBtl.some(v=>id6(achar6(v))===id);
           if(temLic||temBtl){
             if((emBtl&&temLic)||(!emBtl&&temBtl&&!/RESTRICAO OPERACIONAL/.test(desc)))
               avisos.push('Confira a destinação de '+fullName(pm)+' entre o cadastro de afastamentos e a escala.');
@@ -15255,7 +15293,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           const id=id6(p),pel=pel6(p.pelotao),d=admDia6.get(id);
           if(!id||/^INATIV/.test(norm5(p.status)))continue;
           if(adm6(d))fixos6.set(id,{p,tipo:'Folga ADM'});
-          else if(!d&&pel&&!servico6.includes(pel))fixos6.set(id,{p,tipo:'Folga do '+pel+'º Pel'});
+          else if(!ehDisposicaoBtl(id)&&!d&&pel&&!servico6.includes(pel))fixos6.set(id,{p,tipo:'Folga do '+pel+'º Pel'});
         }
         origem8=new Map(fixos6);
         for(const r of registros6)fixos6.set(id6(r.p),r);
@@ -15498,7 +15536,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           });
           gerados[k]={};
         }
-        for(const k of ['comando','btalhao','afastamentos','cursos'])marcarTexto(ocup,f[k],k);
+        for(const k of ['comando','afastamentos','cursos'])marcarTexto(ocup,f[k],k);
+        const btl=new Map();marcarTexto(btl,f.btalhao,'btalhao');
+        for(const [id,motivo] of btl)if(!ehDisposicaoBtl(id))ocup.set(id,motivo);
         for(const k of ['tatico','rocam'])for(const v of linhas6(f[k]))if(v.includes('|'))marcarTexto(ocup,v.slice(v.indexOf('|')+1),k);
         for(const el of editor.querySelectorAll('[data-op-pol],[data-op-pol0],[data-op-pol1]'))if(el.value)ocup.set(chaveRE(el.value),'Equipe');
         for(const t of f.demaisV2.anteriores)marcarTexto(ocup,t,'Outros');
@@ -15553,6 +15593,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           f[k]=el?el.value:valor;
         }
         s.gerados=gerados;
+        atualizarCampoBtlVisivel15();
         livres8(ocup);controles8();botoes12();resumo9();
       }
       function ligar6(){
@@ -15652,7 +15693,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         ${section('Depoimentos',`<div class="elab-note">${formData.depoConsultadosR6===false?'<strong style="color:#9f2636">Consulta não confirmada. O PDF será bloqueado se a fonte continuar indisponível.</strong><br>':''}Audiências registradas para a data da escala. Não alteram o efetivo, empenho ou folgas. ${depAdmR6()?'O registro de urgência é gravado na mesma base e exige ciência dos citados.':''}</div>${depAdmR6()?'<div id="depUrgenciaR6"></div>':''}<ul class="elab-list" id="depListaEscalaR6">${deps}</ul>`)}
         <section class="modal-card" aria-label="Quadro de viaturas" id="vtrEscalaR2" style="margin-top:12px">${blocoVtr()}</section>
         ${section('Assinaturas',painel5())}
-        ${section('Licenças e afastamentos',`<div class="elab-note">Dados do App FT. “À disposição do Batalhão” é lançado no campo próprio. “Restrições Operacionais” devem ser direcionadas manualmente pelo elaborador.</div>${painelLic()}<div class="elab-grid">${textArea('btalhao','À disposição do Batalhão — somente policiais com essa classificação',textoBtlVisivel15(),true,3)}</div>`)}
+        ${section('Licenças e afastamentos',`<div class="elab-note">Dados do App FT. “À disposição do Batalhão” é condição especial, não afastamento. Informe o empenho ou a folga; o campo próprio fica oculto para o policial já lançado em outro campo. “Restrições Operacionais” devem ser direcionadas manualmente pelo elaborador.</div>${painelLic()}<div class="elab-grid">${textArea('btalhao','À disposição do Batalhão — somente policiais com essa classificação',textoBtlVisivel15(),true,3)}</div>`)}
         ${section('Folgas por círculo',`${painel6()}<div class="elab-tools"><label>Policial<select id="folgaPol"><option value="">Selecione</option>${options}</select></label><label>Tipo<select id="folgaTipo"><option value="FF">FF — Folga flagrante</option><option value="FM">FM — Folga mensal</option><option value="FC">FC — Folga compensatória</option><option value="ADM">Folga administrativa</option></select></label><label id="folgaJustWrap" style="display:none">Justificativa<input id="folgaJust"></label><label id="folgaSemanaWrap" style="display:none">Semana de referência<input id="folgaSemana" placeholder="23NOV26 a 27NOV26"></label></div><button type="button" class="btn-page" id="folgaAdd" style="margin-top:10px">ADICIONAR FOLGA</button><ul class="elab-list" id="manuais12">${folgasRows}</ul><div class="elab-grid">${textArea('folgas','Folgas pré-preenchidas do app e lançamentos — editável',formData.folgas,true,8)}</div>`)}
         ${section('Alterações',`<div class="elab-grid">${textArea('alteracoesTatico','Alterações Força Tática — FF, FM, FC e demais lançamentos',formData.alteracoesTatico,true,4)}${textArea('alteracoesTaticoInfo','Informações adicionais Força Tática (ex.: endereço de revista)',formData.alteracoesTaticoInfo,true,3)}${textArea('alteracoesRocam','Alterações ROCAM — FF, FM, FC e demais lançamentos',formData.alteracoesRocam,true,4)}${textArea('alteracoesRocamInfo','Informações adicionais ROCAM (ex.: endereço de revista)',formData.alteracoesRocamInfo,true,3)}${textArea('alteracoesAdm','Alterações Administração — folgas, ME, junção de meios e FC',formData.alteracoesAdm,true,4)}</div>`)}
         ${section('Cursos e estágios',`<div class="elab-grid">${textArea('cursos','Tipo/nome do curso, policial, início e término',formData.cursos,true,5)}</div><div class="elab-note">O policial é considerado empenhado até o término do curso. No dia seguinte, deve ser destinado a outro campo da escala.</div>`)}
@@ -15930,11 +15971,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         if(novo&&data.dados?.rascunho)throw Error('Outra pessoa salvou um rascunho para esta data após a exclusão. Clique em CARREGAR DADOS para conferir a versão atual.');
         if(novo&&!data.dados?.resenhas?.ok)throw Error('Não foi possível consultar as resenhas atualizadas. Clique em CARREGAR DADOS para tentar novamente.');
         const [periodos10,q9,afastRpc,cursos,ops,ordens]=await Promise.all([consultar10(data.dados),rpcPlanoFerias('ft_quadro_efetivo_v1',{p_acao:'atual',p_dados:{}}).catch(()=>null),rpcPlanoFerias('ft_afastamentos_gestao_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_cursos_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_operacoes_cia_v1',{p_acao:'listar',p_dados:{inicio:dataEl.value,fim:dataEl.value}}).catch(e=>({erro:e.message||String(e)})),rpcPlanoFerias('ft_ordens_servico_cia_v1',{p_acao:'listar',p_dados:{}}).catch(e=>({erro:e.message||String(e)}))]);
-        const reBaseAfast=x=>String(x??'').split('-')[0].replace(/\D/g,'').slice(0,6);
-        const apiRowsAfast=asArray(data.dados.afastamentosEscala),disposicoesApi=new Map(apiRowsAfast.filter(x=>x?.disposicaoBtl===true).map(x=>[reBaseAfast(x.re),x]));
+        const apiRowsAfast=asArray(data.dados.afastamentosEscala),disposicoesApi=new Map(apiRowsAfast.filter(registroDisposicaoBtl15).map(x=>[String(x.id||''),x]));
         const fonteAfast=Array.isArray(afastRpc?.afastamentos)?afastRpc.afastamentos:apiRowsAfast;
         const afast={...(afastRpc||{}),afastamentos:fonteAfast.map(x=>{
-          const apiAfast=disposicoesApi.get(reBaseAfast(x.re));return apiAfast?{...x,disposicaoBtl:true}:x;
+          const apiAfast=x.id&&disposicoesApi.get(String(x.id));return apiAfast?{...x,observacoes:x.observacoes||apiAfast.observacoes}:x;
         }),erro:fonteAfast.length?null:afastRpc?.erro};
         cia9=companhia9(q9);sourceData=data.dados;await fontes6(sourceData);const aviso26=await createForm(sourceData,{periodos10,resenhas:sourceData.resenhas,afastamentos:afast,cursos:cursos,operacoes:ops?.dados||ops,ordens:ordens});const errors=[erro10,!cia9&&'Quadro de Efetivo',afast?.erro,cursos?.erro,ops?.erro,ordens?.erro].filter(Boolean);if(errors.length)formData.alertas.push(...errors.map(e=>'Fonte não consultada: '+e));resumo9();msg.textContent=`${novo?'Escala reiniciada do zero':sourceData.rascunho?'Rascunho recuperado':'Dados carregados'} para ${labelDate(sourceData.data)}. ${errors.length?'Há fontes que não responderam; confira os alertas e valide antes de imprimir.':'Confira todos os lançamentos antes de imprimir.'}${aviso26?' '+aviso26:''}`;
       }catch(e){msg.textContent=(novo?'Não foi possível concluir o novo carregamento. ':'')+(e.message||String(e));}finally{dataEl.disabled=false;btnLoad.disabled=false;btnDelete.disabled=false;}}
@@ -15997,7 +16037,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         for(const [k,titulo] of Object.entries(circ6))ler(f['folgas_'+k],2,'Folgas · '+titulo);
         f.licR4.forEach((r,j)=>identificar(r.nome,1,'Licenças e afastamentos · linha '+(j+1)+' · '+r.tipo));
-        ler(textoBtlVisivel15(),1,'À disposição do BTL');
+        ler(textoBtlVisivel15(),0,'À disposição do BTL');
         ler(f.cursos,3,'Cursos e estágios',1);
         const n=[0,0,0,0,reg.size];
         for(const [id,locais] of reg){
@@ -16008,7 +16048,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         }
         for(const [id,p] of cia)if(!reg.has(id)){
           const pm=porRE(id),motivo=impedimentos?.get(id);
-          faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
+          faltas.push(nome(id)+(pm?.pelotao?' · '+pm.pelotao:'')+(ehDisposicaoBtl(id)&&!afastReaisR9.has(id)?' · Condição especial: à disposição do Batalhão. Informe folga ou empenho.':motivo?' · Indicação para a data: '+motivo:'')+(pm?'':'. Também não localizado na lista de seleção. Confira o cadastro.'));
         }
         for(const v of prefixosAusentesR3())avisos.push('PDF bloqueado: '+v);
         for(const v of equipesExtrasVaziasR4())avisos.push('PDF bloqueado: preencha o efetivo ou remova a equipe extra '+v+'.');
