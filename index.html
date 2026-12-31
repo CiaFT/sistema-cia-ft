@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
 ============================================================
-SISTEMA CIA FT — PORTAL GITHUB V1.5.2 — EXCLUSÃO DE RASCUNHO DA ESCALA
+SISTEMA CIA FT — PORTAL GITHUB V1.5.3 — PUBLICAÇÃO DEFINITIVA DE ESCALAS
 Arquivo: index.html
 ============================================================
 
-VERSÃO V1.5.2 — EXCLUSÃO DE RASCUNHO DA ESCALA
+VERSÃO V1.5.3 — PUBLICAÇÃO DEFINITIVA DE ESCALAS
 - Ranking com filtros anual, semestral, mensal e por pelotão.
 - Destaque discreto dos três primeiros colocados.
 - Consulta de FF aguardando decisão e aprovação/recusa exclusiva do Cmt Cia.
 - Histórico individual preserva datas de FF já gozadas, inclusive importadas.
 - Área de importação removida do formulário após a carga inicial.
-- Versão atualizada para V1.5.2 por determinação expressa do responsável.
+- Versão atualizada para V1.5.3; publicação direta de escala por Gestor, Enc Adm e Aux Adm.
 - Preserva a última versão encerrada do Controle de Frequência.
 - Preserva a implantação completa de Viaturas V1.2.6.
 - Corrige a leitura e a identificação funcional em Resenhas Enviadas.
@@ -53,7 +53,7 @@ Banco de dados: Google Sheets.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="cia-ft-build" content="FT-V150-20261209-ELABORACAO-ESCALA">
-  <title>Portal Força Tática • V1.5.2</title>
+  <title>Portal Força Tática • V1.5.3</title>
   <link rel="preconnect" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 
@@ -7638,7 +7638,7 @@ Banco de dados: Google Sheets.
         <div id="loginAlerta" class="alerta"></div>
 
         <div class="footer">
-          Portal Força Tática • V1.5.2
+          Portal Força Tática • V1.5.3
         </div>
       </main>
 
@@ -14206,13 +14206,61 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       return /^(AUX_ADM(?:_FT)?|AUXILIAR_ADM_FT|AUXILIAR_ADMINISTRATIVO|ENC_ADM(?:_FT)?|ENCARREGADO_ADM_FT|ENCARREGADO_ADMINISTRATIVO|CMT_CIA(?:_FT)?|COMANDANTE_CIA(?:_FT)?|COMANDANTE_DE_CIA|GESTOR(?:_FT|_TEC_FT|_TECNICO_FT|_TECNICO)?|ADM_GERAL|ADMINISTRADOR_GERAL|ACESSO_TOTAL)$/.test(p);
     }
 
+    function podePublicarElaboracaoEscalaFt(){
+      const perfil=normalizarTexto(APP.usuario?.perfilAcesso||'').replace(/[\s-]+/g,'_');
+      return ['GESTOR','GESTOR_FT','GESTOR_TEC_FT','GESTOR_TECNICO_FT',
+        'ENC_ADM','ENC_ADM_FT','ENCARREGADO_ADM_FT','ENCARREGADO_ADMINISTRATIVO',
+        'AUX_ADM','AUX_ADM_FT','AUXILIAR_ADM_FT','AUXILIAR_ADMINISTRATIVO'].includes(perfil);
+    }
+
     function abrirElaboracaoEscalaFt(){
       if(!APP.usuario||!podeAcessarElaboracaoEscalaFt())return abrirAcessoNegado('Elaboração de Escala');
       window.scrollTo(0,0);
       const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date());
       document.getElementById('appConteudo').innerHTML=`<div class="page-wrap">
-        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.2</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
-        <section class="panel-card" style="padding:16px"><div class="eap-filtros"><label>Data da escala<input id="elabDataFt" class="input-page" type="date" value="${hoje}"></label><button id="elabCarregarFt" class="btn-page">CARREGAR DADOS</button><button id="elabSalvarFt" class="btn-page" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button><button id="elabPdfFt" class="btn-primary-soft" disabled>GERAR PDF</button>${epGestorClienteFt()?'<button id="elabPdfTesteR11" class="btn-page" disabled title="Gera um arquivo de teste local; não publica a escala">GERAR PDF — TESTE</button><button id="elabPublicarR12" class="btn-primary-soft" type="button" disabled title="Conferir e publicar o PDF na página Escalas Cia FT">PUBLICAR ESCALA</button>':''}</div><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">GESTÃO DA CIA FT · V1.5.3</div><h1>ELABORAÇÃO DE ESCALA</h1><p>Dados integrados do App FT, com conferência e ajustes manuais antes da impressão.</p></div><div class="page-actions"><button class="btn-page" onclick="abrirGestaoCiaFt()">VOLTAR</button></div></div></div>
+        <section class="panel-card" style="padding:16px"><div class="elab-acoes153" aria-label="Controles de elaboração da escala">
+          <div class="elab-preparo153">
+            <div class="elab-grupo153" role="group" aria-label="Selecionar data">
+              <label class="elab-rotulo153" for="elabDataFt">Data da escala</label>
+              <div class="elab-data153"><input id="elabDataFt" class="input-page" type="date" value="${hoje}"><button id="elabCarregarFt" class="btn-page" type="button">CARREGAR DADOS</button></div>
+            </div>
+            <div class="elab-grupo153" role="group" aria-label="Gerenciar rascunho">
+              <span class="elab-rotulo153">Rascunho</span>
+              <div class="elab-rascunho153"><button id="elabSalvarFt" class="btn-page" type="button" disabled>SALVAR RASCUNHO</button><button id="elabExcluirFt" class="btn-danger-outline" type="button" title="Excluir o rascunho salvo da data selecionada e carregar a escala novamente">EXCLUIR RASCUNHO E RECOMEÇAR</button></div>
+            </div>
+          </div>
+          <div class="elab-final153" role="group" aria-label="Finalizar escala">
+            <span class="elab-rotulo153">Finalização</span>
+            <div class="elab-saidas153${podePublicarElaboracaoEscalaFt()?' elab-duas-saidas153':''}">
+              <button id="elabPdfFt" class="btn-page elab-saida153" type="button" disabled><strong>GERAR PDF</strong><small>Imprimir ou salvar o arquivo</small></button>
+              ${podePublicarElaboracaoEscalaFt()?'<button id="elabPublicarR12" class="btn-page elab-saida153 elab-publicar153" type="button" disabled title="Conferir e publicar o PDF na página Escalas Cia FT"><strong>PUBLICAR ESCALA</strong><small>Disponibilizar em Escalas Cia FT</small></button>':''}
+            </div>
+          </div>
+        </div>
+        <style>
+          #appScreen .elab-acoes153{display:grid;gap:12px;padding:2px 0 0}
+          #appScreen .elab-preparo153{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr);gap:12px}
+          #appScreen .elab-grupo153{display:grid;gap:7px;min-width:0;padding:12px;border:1px solid #d9e0e4;border-radius:14px;background:linear-gradient(180deg,#fff,#f6f8f9)}
+          #appScreen .elab-rotulo153{display:block;font-size:11px;font-weight:850;letter-spacing:.22px;color:#475569;text-align:left;margin:0;padding:0}
+          #appScreen .elab-data153,#appScreen .elab-rascunho153{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;min-width:0}
+          #appScreen .elab-rascunho153{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+          #appScreen .elab-acoes153 input[type=date]{box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;padding:9px 11px;border:1px solid #d4dbe0;border-radius:12px;background:#fff;color:#17202a;font:inherit;font-size:12px;font-weight:800;text-align:center}
+          #appScreen .elab-acoes153 button{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border-radius:12px;font-size:11px;line-height:1.25;white-space:normal;margin:0;padding:10px 12px}
+          #appScreen .elab-acoes153 .btn-danger-outline{border-width:1px!important}
+          #appScreen .elab-final153{display:grid;gap:7px;border-top:1px solid #e1e6e9;padding:10px 0 0}
+          #appScreen .elab-saidas153{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+          #appScreen .elab-duas-saidas153{grid-template-columns:repeat(2,minmax(0,1fr))}
+          #appScreen .elab-acoes153 .elab-saida153{display:flex;flex-direction:column;gap:4px;min-height:57px;align-items:center;justify-content:center;text-align:center}
+          #appScreen .elab-saida153 strong{font-size:12px;font-weight:900}
+          #appScreen .elab-saida153 small{font-size:10px;font-weight:600;line-height:1.2;color:#475569}
+          #appScreen .elab-acoes153 .elab-publicar153{background:linear-gradient(145deg,#374247,#202d35);border:1px solid #25343c;color:#fff}
+          #appScreen .elab-publicar153 small{color:#e4ebef}
+          #appScreen .elab-acoes153 button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+          #appScreen .elab-acoes153 button:focus-visible,#appScreen .elab-acoes153 input:focus-visible{outline:2px solid #64748b;outline-offset:2px}
+          @media(max-width:760px){#appScreen .elab-preparo153{grid-template-columns:minmax(0,1fr);gap:8px}#appScreen .elab-grupo153{padding:10px}}
+          @media(max-width:400px){#appScreen .elab-data153,#appScreen .elab-rascunho153,#appScreen .elab-duas-saidas153{grid-template-columns:minmax(0,1fr)}}
+        </style><style>#alerta11{margin-top:12px;background:#fff4f4;border:1px solid #eba9ab;border-left:5px solid #b21721;border-radius:10px;padding:14px 18px;text-align:left;color:#9d0e19;font:14px/1.5 system-ui;overflow-wrap:anywhere;scroll-margin-top:105px}#alerta11 strong,#alerta11 h3,#alerta11 li{color:#9d0e19}#alerta11 strong{font-size:16px}#alerta11 h3{font-size:14px;margin:10px 0 2px}#alerta11 ul{padding-left:20px;margin:4px 0}#alerta11 li{font-weight:600}</style><aside id="alerta11" hidden aria-live="polite"></aside><div id="elabAvisoFt" class="state-card" role="status" aria-live="polite" style="margin-top:12px">Selecione a data e carregue as informações dos módulos do App Cia FT.</div><div id="elabEditorFt"></div></section></div>`;
       const dataEl=document.getElementById('elabDataFt'),msg=document.getElementById('elabAvisoFt'),editor=document.getElementById('elabEditorFt');
       const btnLoad=document.getElementById('elabCarregarFt'),btnSave=document.getElementById('elabSalvarFt'),btnPdf=document.getElementById('elabPdfFt'),btnDelete=document.getElementById('elabExcluirFt');
       let formData=null,sourceData=null,police=[];
@@ -16307,7 +16355,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         const dataExt=`São Paulo, ${dt.getUTCDate()} de ${meses[dt.getUTCMonth()]} de ${dt.getUTCFullYear()}, ${dias[dt.getUTCDay()]}`;
         const page1=`<div class="page"><img class="base" src="${image1}">${box(650,78,106,68,clean(dataExt), 'text-align:center;font-weight:bold;padding-top:10px')}${folha7.html}${qv.svgPdf}${pdf5()}</div>`;
         const page2=`<div class="page"><img class="base" src="${image2}">${pdfLic()}${fol6.html}${cursosPdfR10.html}</div>`;
-        return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.2 — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`;
+        return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Escala Cia FT V1.5.3 — ${labelDate(formData.data)}</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}.page{width:210mm;height:297mm;position:relative;page-break-after:always}.page:last-child{page-break-after:auto}.base{position:absolute;inset:0;width:100%;height:100%;display:block}.page>div{z-index:1}@media screen{body{background:#ddd}.page{margin:10px auto;box-shadow:0 2px 10px #888}}@media print{.page{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style><body>${page1}${page2}<script>window.onload=()=>setTimeout(()=>{let corta=false;for(const b of document.querySelectorAll('.page:first-child>div')){if(!['53.0368','60.5645'].some(t=>Math.abs(parseFloat(b.style.top)-Number(t))<0.01))continue; b.style.overflowWrap='anywhere';for(let f=7.3;b.scrollHeight>b.clientHeight+1&&f>6;){f-=0.2;b.style.fontSize=f+'pt'}if(b.scrollHeight>b.clientHeight+1)corta=true}if(corta){alert('Demais escalas ou ordens de serviço excedem a área de impressão. Ajuste o texto antes de gerar o PDF.');return}window.print()},450)<\/script></body></html>`;
       }
       btnSave.onclick=async()=>{if(!formData||!prepararDemais())return;syncAdminFields();document.querySelectorAll('#elabEditorFt [data-field]').forEach(el=>{if(el.dataset.field!=='btalhao')formData[el.dataset.field]=el.value;});
         editor.inert=btnDelete.disabled=btnSave.disabled=btnPdf.disabled=btnLoad.disabled=dataEl.disabled=true;
@@ -16333,7 +16381,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         msg.textContent='Consultando o rascunho da data selecionada…';
         try{
           const r=await chamarApi('dados_rascunho_elaboracao_escala',{data},{semCache:true});
-          if(!r?.ok||r.dados?.data!==data||typeof r.dados.existe!=='boolean'||typeof r.dados.chave!=='string')throw Error(r?.erro||'Não foi possível verificar o rascunho. Atualize a API para a V1.5.2.');
+          if(!r?.ok||r.dados?.data!==data||typeof r.dados.existe!=='boolean'||typeof r.dados.chave!=='string')throw Error(r?.erro||'Não foi possível verificar o rascunho. Atualize a API para a V1.5.3.');
           const existe=r.dados.existe;
           const ok=await confirmarToastFt(existe?'EXCLUIR RASCUNHO SALVO?':'REINICIAR ESCALA?',
             (existe?'O rascunho salvo':'Não há rascunho salvo')+' para '+labelDate(data)+(existe?' será excluído definitivamente.':'.')+'\n\nTodos os ajustes manuais deste rascunho serão descartados. A escala será montada novamente com os dados dos módulos de origem. Lançamentos já gravados nesses módulos, inclusive no Controle de Folgas, serão mantidos.',
@@ -16514,15 +16562,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           }
           if(!continuar())throw Error('A conferência foi interrompida. Gere novamente a escala.');
           const pdf=pdfArquivoR11(paginas);
-          if(pdf.size>10*1024*1024)throw Error('O PDF de teste excedeu 10 MB. Utilize o gerador habitual.');
+          if(pdf.size>10*1024*1024)throw Error('O PDF excedeu 10 MB. Utilize o gerador habitual.');
           return pdf;
         }finally{canvas.width=canvas.height=1;host.remove();}
-      }
-      function baixarPdfTesteR11(blob,data){
-        const url=URL.createObjectURL(blob),a=document.createElement('a');
-        a.href=url;a.download='Escala_Cia_FT_TESTE_R11_'+data+'.pdf';a.style.display='none';
-        document.body.append(a);
-        try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
       }
       // R12: prévia do próprio arquivo que será publicado, sem upload antes da confirmação.
       function revisarPublicacaoR12(pdf,data,ativas,vigente){
@@ -16556,9 +16598,8 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           reader.readAsDataURL(pdf);
         });
       }
-      async function gerarPdfR11(teste=false){
-        const publicar=teste==='publicar';
-        if(!formData||btnPdf.disabled||teste&&!epGestorClienteFt())return;
+      async function gerarPdfR11(publicar=false){
+        if(!formData||btnPdf.disabled||publicar&&!podePublicarElaboracaoEscalaFt())return;
         let envioR12=false;
         const auditarR12=(resultado,detalhe)=>{if(publicar&&editor.isConnected&&g===APP.sessaoGeracao)ftAuditoriaRegistrarEvento('ACAO_API',{modulo:'PORTAL',pagina:'ELABORAÇÃO DE ESCALA',acao:'PUBLICAR ESCALA CIA FT',resultado,detalhe:'[U151] '+detalhe});};
         limparPdfProntoR8();
@@ -16574,38 +16615,33 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
           editor.inert=false;
           const html=prepararPdfR8();
           if(!html){if(publicar)auditarR12('FALHA',audMotivo151(msg.textContent));erroPdfR8(msg.textContent);return;}
-          if(teste){
+          if(publicar){
             editor.inert=true;
-            msg.textContent=publicar?'Gerando a prévia da escala para publicação…':'Gerando o PDF de teste local (duas páginas A4)…';
+            msg.textContent='Gerando a prévia da escala para publicação…';
             const estado=JSON.stringify(formData),data=f.data;
-            const vigente=()=>editor.isConnected&&g===APP.sessaoGeracao&&f===formData&&dataEl.value===data&&estado===JSON.stringify(formData)&&epGestorClienteFt();
+            const vigente=()=>editor.isConnected&&g===APP.sessaoGeracao&&f===formData&&dataEl.value===data&&estado===JSON.stringify(formData)&&podePublicarElaboracaoEscalaFt();
             const pdf=await gerarArquivoPdfR11(html,vigente);
             if(!vigente())return;
-            if(publicar){
-              const consulta=await chamarApi('dados_publicacao_escala_r12',{data,login:APP.credenciais?.login,senha:APP.credenciais?.senha},{semCache:true});
-              if(!vigente())return;
-              if(!consulta?.ok||consulta.dados?.data!==data||!Array.isArray(consulta.dados.ativas))throw Error(consulta?.erro||'Não foi possível conferir a versão já publicada.');
-              const ativas=consulta.dados.ativas;
-              if(!await revisarPublicacaoR12(pdf,data,ativas,vigente)){if(editor.isConnected&&g===APP.sessaoGeracao)msg.textContent='Publicação cancelada. Nenhum PDF foi enviado.';return;}
-              if(!vigente())return;
-              const pdfBase64=await pdfBase64R12(pdf);
-              if(!vigente())return;
-              msg.textContent='Publicando a escala de '+labelDate(data)+'…';
-              envioR12=true;
-              // Mesmo se a resposta se perder, a próxima consulta deve vir do servidor.
-              if(APP.dadosEscalasFolgas){APP.dadosEscalasFolgas.carregadoEscalas=false;APP.dadosEscalasFolgas.carregadoMenu=false;}
-              APP.apiCache={};
-              const r=await chamarApi('publicar_escala_r12',{data,confirmado:true,versoesEsperadas:ativas.map(x=>x.id),pdfBase64,login:APP.credenciais?.login,senha:APP.credenciais?.senha},{semCache:true});
-              if(!r?.ok){envioR12=false;throw Error(r?.erro||'Publicação não confirmada.');}
-              if(r.dados?.dataServicoISO!==data||!r.dados?.id)throw Error('A resposta da publicação não pôde ser conferida.');
-              if(g!==APP.sessaoGeracao)return;
-              if(APP.dadosEscalasFolgas){APP.dadosEscalasFolgas.carregadoEscalas=false;APP.dadosEscalasFolgas.carregadoMenu=false;}
-              APP.apiCache={};
-              if(editor.isConnected){msg.textContent='Escala de '+labelDate(data)+' publicada com sucesso em Escalas Cia FT.';mostrarToastFt('ESCALA PUBLICADA',msg.textContent);auditarR12('SUCESSO','Publicação da escala de '+labelDate(data)+' concluída.');}
-              return;
-            }
-            baixarPdfTesteR11(pdf,data);
-            msg.textContent='PDF de teste gerado para '+labelDate(data)+'. Compare com o PDF habitual. Nenhuma escala foi publicada.';
+            const consulta=await chamarApi('dados_publicacao_escala_r12',{data,login:APP.credenciais?.login,senha:APP.credenciais?.senha},{semCache:true});
+            if(!vigente())return;
+            if(!consulta?.ok||consulta.dados?.data!==data||!Array.isArray(consulta.dados.ativas))throw Error(consulta?.erro||'Não foi possível conferir a versão já publicada.');
+            const ativas=consulta.dados.ativas;
+            if(!await revisarPublicacaoR12(pdf,data,ativas,vigente)){if(editor.isConnected&&g===APP.sessaoGeracao)msg.textContent='Publicação cancelada. Nenhum PDF foi enviado.';return;}
+            if(!vigente())return;
+            const pdfBase64=await pdfBase64R12(pdf);
+            if(!vigente())return;
+            msg.textContent='Publicando a escala de '+labelDate(data)+'…';
+            envioR12=true;
+            // Mesmo se a resposta se perder, a próxima consulta deve vir do servidor.
+            if(APP.dadosEscalasFolgas){APP.dadosEscalasFolgas.carregadoEscalas=false;APP.dadosEscalasFolgas.carregadoMenu=false;}
+            APP.apiCache={};
+            const r=await chamarApi('publicar_escala_r12',{data,confirmado:true,versoesEsperadas:ativas.map(x=>x.id),pdfBase64,login:APP.credenciais?.login,senha:APP.credenciais?.senha},{semCache:true});
+            if(!r?.ok){envioR12=false;throw Error(r?.erro||'Publicação não confirmada.');}
+            if(r.dados?.dataServicoISO!==data||!r.dados?.id)throw Error('A resposta da publicação não pôde ser conferida.');
+            if(g!==APP.sessaoGeracao)return;
+            if(APP.dadosEscalasFolgas){APP.dadosEscalasFolgas.carregadoEscalas=false;APP.dadosEscalasFolgas.carregadoMenu=false;}
+            APP.apiCache={};
+            if(editor.isConnected){msg.textContent='Escala de '+labelDate(data)+' publicada com sucesso em Escalas Cia FT.';mostrarToastFt('ESCALA PUBLICADA',msg.textContent);auditarR12('SUCESSO','Publicação da escala de '+labelDate(data)+' concluída.');}
             return;
           }
           if(abrirPdfR8(html)){msg.textContent='PDF gerado.';return;}
@@ -16621,18 +16657,11 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         finally{editor.inert=btnPdf.disabled=btnLoad.disabled=btnSave.disabled=btnDelete.disabled=dataEl.disabled=false;}
       }
       btnPdf.onclick=()=>gerarPdfR11(false);
-      const btnTesteR11=document.getElementById('elabPdfTesteR11');
-      if(btnTesteR11){
-        const espelhar=()=>{btnTesteR11.disabled=btnPdf.disabled||!epGestorClienteFt();};
-        const observador=new MutationObserver(espelhar);
-        observador.observe(btnPdf,{attributes:true,attributeFilter:['disabled']});
-        espelhar();btnTesteR11.onclick=()=>gerarPdfR11(true);
-      }
       const btnPublicarR12=document.getElementById('elabPublicarR12');
       if(btnPublicarR12){
-        const espelhar=()=>{btnPublicarR12.disabled=btnPdf.disabled||!epGestorClienteFt();};
+        const espelhar=()=>{btnPublicarR12.disabled=btnPdf.disabled||!podePublicarElaboracaoEscalaFt();};
         new MutationObserver(espelhar).observe(btnPdf,{attributes:true,attributeFilter:['disabled']});
-        espelhar();btnPublicarR12.onclick=()=>gerarPdfR11('publicar');
+        espelhar();btnPublicarR12.onclick=()=>gerarPdfR11(true);
       }
       btnLoad.onclick=load;
     }
