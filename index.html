@@ -22524,6 +22524,37 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       iconeRocam: 'https://drive.google.com/thumbnail?id=1lnHdI0d3xBpbrthvDqQ0ymg5hKwDP_Ck&sz=w600'
     };
 
+    const VIATURAS_MATRIZ_CARD_ASSETS = {
+      lander: { matriz: './matriz-card-assets/template-lander.webp', miniatura: './matriz-card-assets/thumbs/lander.webp' },
+      scrambler: { matriz: './matriz-card-assets/template-scrambler.webp', miniatura: './matriz-card-assets/thumbs/scrambler.webp' },
+      tiger: { matriz: './matriz-card-assets/template-tiger.webp', miniatura: './matriz-card-assets/thumbs/tiger.webp' },
+      trailblazer: { matriz: './matriz-card-assets/template-trailblazer.webp', miniatura: './matriz-card-assets/thumbs/trailblazer.webp' }
+    };
+
+    function tipoMatrizCardViatura_(viatura) {
+      const modelo = normalizarTexto(viatura && (viatura.modeloAno || viatura.modelo || '')).replace(/[^A-Z0-9]+/g, ' ');
+      if (modelo.includes('TRAILBLAZER')) return 'trailblazer';
+      if (modelo.includes('SCRAMBLER')) return 'scrambler';
+      if (modelo.includes('LANDER')) return 'lander';
+      if (modelo.includes('TIGER')) return 'tiger';
+      return '';
+    }
+
+    function usuarioPodeAcessarMatrizCardViaturas_() {
+      const perfil = normalizarTexto((APP.usuario && APP.usuario.perfilAcesso) || '').replace(/[\s-]+/g, '_');
+      return [
+        'GESTOR', 'GESTOR_FT', 'GESTOR_TEC_FT', 'GESTOR_TECNICO_FT', 'GESTOR_TECNICO',
+        'ENC_ADM_FT', 'ENC_ADM', 'ENCARREGADO_ADM_FT', 'ENCARREGADO_ADMINISTRATIVO',
+        'AUX_ADM_FT', 'AUX_ADM', 'AUXILIAR_ADM_FT', 'AUXILIAR_ADMINISTRATIVO'
+      ].indexOf(perfil) !== -1;
+    }
+
+    function urlMatrizCardViatura_(tipo, miniatura) {
+      const asset = VIATURAS_MATRIZ_CARD_ASSETS[tipo];
+      if (!asset) return '';
+      return new URL(miniatura ? asset.miniatura : asset.matriz, window.location.href).href;
+    }
+
     function abrirViaturas() {
       window.scrollTo(0, 0);
 
@@ -22538,6 +22569,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
               </div>
               <div class="page-actions">
                 ${usuarioPodeInserirViatura() ? '<button class="btn-page" onclick="abrirFormularioNovaViatura()">ADICIONAR VIATURA</button>' : ''}
+                ${usuarioPodeAcessarMatrizCardViaturas_() ? '<button class="btn-page vtr-matriz-open" onclick="abrirMatrizCardsViaturas()">MATRIZ CARD</button>' : ''}
                 <button class="btn-page" onclick="abrirHome()">VOLTAR</button>
               </div>
             </div>
@@ -22616,7 +22648,83 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       `;
     }
 
-    function imagemIconeViatura(modalidade) {
+    function abrirMatrizCardsViaturas() {
+      if (!usuarioPodeAcessarMatrizCardViaturas_()) {
+        mostrarToastFt('Acesso restrito', 'A MATRIZ CARD está disponível somente para Gestor, Enc Adm e Aux Adm.', 'erro');
+        return;
+      }
+      carregarDadosViaturas(false, true).then(function () {
+        if (!document.getElementById('viaturasConteudo')) return;
+        APP.matrizCardsViaturasSelecionadas = new Set();
+        APP.matrizCardsViaturasBusca = '';
+        renderizarMatrizCardsViaturas();
+      }).catch(function (erro) {
+        mostrarToastFt('MATRIZ CARD indisponível', erro.message || String(erro), 'erro');
+      });
+    }
+
+    function listaMatrizCardsViaturas_() {
+      const dados = APP.dadosViaturas || {};
+      return [].concat(dados.tatico || [], dados.rocam || [], dados.outras || [])
+        .map(function (v) { return Object.assign({}, v, { _tipoMatriz: tipoMatrizCardViatura_(v) }); })
+        .sort(function (a, b) { return String(a.prefixo || '').localeCompare(String(b.prefixo || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }); });
+    }
+
+    function renderizarMatrizCardsViaturas() {
+      const alvo = document.getElementById('appConteudo');
+      if (!alvo) return;
+      const lista = listaMatrizCardsViaturas_();
+      const selecionadas = APP.matrizCardsViaturasSelecionadas || new Set();
+      const selecionaveis = lista.filter(function (v) { return !!v._tipoMatriz; });
+      alvo.innerHTML = `<div class="page-wrap">
+        <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Padronização para impressão</div><h1>Matriz Card de Viaturas</h1><p>Selecione as viaturas e gere os cards em tamanho físico de 100 × 70,70 mm para impressão em folha A4.</p></div><div class="page-actions"><button class="btn-page" type="button" onclick="abrirViaturas()">VOLTAR PARA VIATURAS</button></div></div></div>
+        <section class="modal-card vtr-matriz-card">
+          <div class="vtr-matriz-toolbar"><label>Localizar viatura<input id="vtrMatrizBusca" type="search" placeholder="Prefixo, modelo ou ano" value="${escaparAttr(APP.matrizCardsViaturasBusca || '')}"></label><button class="btn-page" type="button" onclick="selecionarTodasMatrizCardsViaturas()">SELECIONAR TODAS</button><button class="btn-page" type="button" onclick="limparMatrizCardsViaturas()">LIMPAR SELEÇÃO</button><span class="vtr-matriz-count"><strong id="vtrMatrizSelecionadas">${selecionadas.size}</strong> selecionada(s)</span><button class="btn-page vtr-matriz-print" id="vtrMatrizImprimir" type="button" onclick="imprimirMatrizCardsViaturas()" ${selecionadas.size ? '' : 'disabled'}>GERAR PDF / IMPRIMIR</button></div>
+          <p class="vtr-matriz-instrucao">O PDF será diagramado com até 8 cards por folha (2 × 4). Na impressão, selecione tamanho real / escala 100% e desative cabeçalhos e rodapés.</p>
+          <div class="vtr-matriz-lista" id="vtrMatrizLista">${lista.length ? lista.map(function (v) { const tipo = v._tipoMatriz, marcado = selecionadas.has(String(v.prefixo)), img = tipo ? urlMatrizCardViatura_(tipo, true) : ''; return `<label class="vtr-matriz-item ${tipo ? '' : 'vtr-sem-matriz'}" data-vtr-busca="${escaparAttr([v.prefixo, v.modeloAno, v.modalidade].join(' ').toLocaleLowerCase('pt-BR'))}"><input type="checkbox" data-vtr-matriz-id="${escaparAttr(v.prefixo)}" ${marcado ? 'checked' : ''} ${tipo ? '' : 'disabled'}><span class="vtr-matriz-thumb">${tipo ? `<img src="${escaparAttr(img)}" alt="" loading="lazy">` : '<span>SEM<br>MATRIZ</span>'}</span><span class="vtr-matriz-dados"><strong>${escapar(v.prefixo || 'Sem prefixo')}</strong><small>${escapar(v.modeloAno || 'Modelo/ano não informado')} · ${escapar(v.modalidade || 'Modalidade não informada')}</small></span>${tipo ? '' : '<small class="vtr-matriz-aviso">Modelo sem matriz cadastrada</small>'}</label>`; }).join('') : '<p>Nenhuma viatura cadastrada.</p>'}</div>
+        </section></div>`;
+      const busca = alvo.querySelector('#vtrMatrizBusca');
+      if (busca) busca.addEventListener('input', function () { APP.matrizCardsViaturasBusca = this.value; const termo = normalizarTexto(this.value); alvo.querySelectorAll('.vtr-matriz-item').forEach(function (item) { item.hidden = termo && !normalizarTexto(item.dataset.vtrBusca || '').includes(termo); }); });
+      alvo.querySelectorAll('[data-vtr-matriz-id]').forEach(function (check) { check.addEventListener('change', function () { const selecionadasAtual = APP.matrizCardsViaturasSelecionadas || (APP.matrizCardsViaturasSelecionadas = new Set()); if (this.checked) selecionadasAtual.add(String(this.dataset.vtrMatrizId)); else selecionadasAtual.delete(String(this.dataset.vtrMatrizId)); atualizarContagemMatrizCardsViaturas_(); }); });
+    }
+
+    function atualizarContagemMatrizCardsViaturas_() {
+      const selecionadas = APP.matrizCardsViaturasSelecionadas || new Set();
+      const total = document.getElementById('vtrMatrizSelecionadas'), imprimir = document.getElementById('vtrMatrizImprimir');
+      if (total) total.textContent = String(selecionadas.size);
+      if (imprimir) imprimir.disabled = !selecionadas.size;
+    }
+
+    function selecionarTodasMatrizCardsViaturas() {
+      APP.matrizCardsViaturasSelecionadas = new Set(listaMatrizCardsViaturas_().filter(function (v) { return !!v._tipoMatriz; }).map(function (v) { return String(v.prefixo); }));
+      document.querySelectorAll('[data-vtr-matriz-id]').forEach(function (c) { c.checked = APP.matrizCardsViaturasSelecionadas.has(String(c.dataset.vtrMatrizId)); });
+      atualizarContagemMatrizCardsViaturas_();
+    }
+
+    function limparMatrizCardsViaturas() {
+      APP.matrizCardsViaturasSelecionadas = new Set();
+      document.querySelectorAll('[data-vtr-matriz-id]').forEach(function (c) { c.checked = false; });
+      atualizarContagemMatrizCardsViaturas_();
+    }
+
+    function imprimirMatrizCardsViaturas() {
+      if (!usuarioPodeAcessarMatrizCardViaturas_()) { mostrarToastFt('Acesso restrito', 'A MATRIZ CARD está disponível somente para Gestor, Enc Adm e Aux Adm.', 'erro'); return; }
+      const ids = APP.matrizCardsViaturasSelecionadas || new Set();
+      const selecionadas = listaMatrizCardsViaturas_().filter(function (v) { return ids.has(String(v.prefixo)) && v._tipoMatriz; });
+      if (!selecionadas.length) { mostrarToastFt('Nenhuma viatura selecionada', 'Selecione ao menos uma viatura com matriz cadastrada.', 'atencao'); return; }
+      const janela = window.open('', '_blank');
+      if (!janela) { mostrarToastFt('Impressão bloqueada', 'Permita pop-ups para este site e tente novamente.', 'erro'); return; }
+      const cards = selecionadas.map(function (v) { return { prefixo: String(v.prefixo || ''), modeloAno: String(v.modeloAno || ''), matriz: urlMatrizCardViatura_(v._tipoMatriz, false) }; });
+      janela.document.open();
+      janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Matriz Card de Viaturas — App FT</title><style>
+        @page{size:A4 portrait;margin:5mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;padding:0;background:#fff;font-family:Arial,sans-serif}.folha{width:200mm;height:287mm;display:grid;grid-template-columns:repeat(2,100mm);grid-template-rows:repeat(4,70.703125mm);gap:1mm 0;align-content:start;justify-content:center;break-after:page;page-break-after:always}.folha:last-child{break-after:auto;page-break-after:auto}.vtr-card{position:relative;width:100mm;height:70.703125mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;background:#fff}.vtr-card img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill}.vtr-card-prefixo,.vtr-card-modelo{position:absolute;left:8%;width:84%;margin:0;text-align:center;white-space:nowrap;overflow:hidden}.vtr-card-prefixo{top:83.22%;transform:translateY(-50%);font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:26.94pt;line-height:1;color:#000}.vtr-card-modelo{top:93.12%;transform:translateY(-50%);font-family:Arial,sans-serif;font-weight:700;font-size:13.47pt;line-height:1;color:#000}@media screen{body{background:#e9edf2;padding:12px}.folha{margin:0 auto 12px;background:#fff;box-shadow:0 2px 14px #0002}}@media print{body{padding:0}}
+        </style></head><body>${Array.from({ length: Math.ceil(cards.length / 8) }, function (_, page) { return `<main class="folha">${cards.slice(page * 8, (page + 1) * 8).map(function (card) { return `<div class="vtr-card"><img src="${escaparAttr(card.matriz)}" alt=""><div class="vtr-card-prefixo">${escapar(card.prefixo)}</div><div class="vtr-card-modelo">${escapar(card.modeloAno)}</div></div>`; }).join('')}</main>`; }).join('')}<script>window.addEventListener('load',function(){Promise.all(Array.from(document.images).map(function(img){return img.decode?img.decode().catch(function(){ }):Promise.resolve();})).then(function(){setTimeout(function(){window.print();},250);});});</scr` + `ipt></body></html>`);
+      janela.document.close();
+    }
+
+    function imagemIconeViatura(modalidade, viatura) {
+      const tipo = tipoMatrizCardViatura_(viatura || {});
+      if (tipo) return urlMatrizCardViatura_(tipo, true);
       const mod = normalizarTexto(modalidade || '');
       return mod.includes('ROCAM') ? VIATURAS_IMAGENS.iconeRocam : VIATURAS_IMAGENS.iconeTatico;
     }
@@ -22650,7 +22758,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         <div class="viatura-modal" role="dialog" aria-modal="true">
           <div class="viatura-modal-header">
             <div class="viatura-modal-icone">
-              <img src="${escaparAttr(imagemIconeViatura(alvo.modalidade))}" alt="${escaparAttr(alvo.modalidade || 'Viatura')}" loading="lazy" onerror="this.parentElement.textContent='🚔'">
+              <img src="${escaparAttr(imagemIconeViatura(alvo.modalidade, alvo))}" alt="${escaparAttr(alvo.modeloAno || alvo.modalidade || 'Viatura')}" loading="lazy" onerror="this.parentElement.textContent='🚔'">
             </div>
             <div>
               <h2>${escapar(alvo.prefixo || 'Viatura')}</h2>
@@ -24871,7 +24979,7 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 
       modal.innerHTML = `<div class="viatura-modal vtr126-modal" role="dialog" aria-modal="true">
         <div class="viatura-modal-header">
-          <div class="viatura-modal-icone"><img src="${escaparAttr(imagemIconeViatura(alvo.modalidade))}" alt="${escaparAttr(alvo.modalidade || 'Viatura')}" loading="lazy" onerror="this.parentElement.textContent='🚔'"></div>
+          <div class="viatura-modal-icone"><img src="${escaparAttr(imagemIconeViatura(alvo.modalidade, alvo))}" alt="${escaparAttr(alvo.modeloAno || alvo.modalidade || 'Viatura')}" loading="lazy" onerror="this.parentElement.textContent='🚔'"></div>
           <div class="vtr126-title"><h2>${escapar(alvo.prefixo || 'Viatura')}</h2><p class="vtr126-title-label">Policial Responsável</p><p class="vtr126-title-driver">${escapar(alvo.policialResponsavel || 'Não informado')}</p></div>
           <div class="vtr126-header-actions">
             ${usuarioPodeAdministrarViaturaV126() ? `<button class="btn-danger-outline" type="button" onclick="confirmarInativacaoViatura('${escaparAttr(alvo.prefixo || '')}')">EXCLUIR VTR</button>` : ''}
@@ -25540,6 +25648,10 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 <style id="ft-historico-escalas-v148">
 .ef-historico-escalas{margin:18px 0}.ef-historico-form{display:flex;align-items:end;gap:12px;max-width:520px}.ef-historico-form label{display:grid;gap:6px;flex:1;font-size:.82rem;font-weight:700;color:#34404a}.ef-historico-form input{min-height:42px;padding:8px 12px;border:1px solid #d5dbe0;border-radius:12px;background:#fff;font:inherit}.ef-historico-form .ef-view-btn{min-height:42px}.ef-historico-escalas #efHistoricoEscalasResultado{margin-top:12px}.ef-historico-escalas .ef-escalas-list{grid-template-columns:1fr}.ef-historico-escalas .ef-escala-card{margin-top:8px}
 @media(max-width:600px){.ef-historico-form{align-items:stretch;flex-direction:column}.ef-historico-form label,.ef-historico-form button{width:100%}}
+</style>
+<style id="ft-matriz-card-viaturas-v153">
+.page-actions .vtr-matriz-open{background:#fff;color:#34404a;border-color:#aeb8c2}.page-actions .vtr-matriz-open:hover{background:#eef2f5}.vtr-matriz-card{padding:18px}.vtr-matriz-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.vtr-matriz-toolbar label{display:grid;gap:6px;min-width:230px;color:#34404a;font-size:.82rem;font-weight:800}.vtr-matriz-toolbar input{height:42px;padding:8px 12px;border:1px solid #cbd3da;border-radius:12px;background:#fff;font:inherit}.vtr-matriz-count{padding:11px 4px;color:#34404a}.vtr-matriz-print{margin-left:auto}.vtr-matriz-instrucao{margin:12px 0;color:#5d6871;font-size:.85rem}.vtr-matriz-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;max-height:min(65vh,720px);overflow:auto;padding:2px}.vtr-matriz-item{min-width:0;display:grid;grid-template-columns:20px 74px minmax(0,1fr);align-items:center;gap:10px;padding:9px 10px;border:1px solid #d5dce2;border-radius:12px;background:#fff;cursor:pointer}.vtr-matriz-item:hover{border-color:#788692;background:#f8fafb}.vtr-matriz-item[hidden]{display:none}.vtr-matriz-item input{width:18px;height:18px;accent-color:#314351}.vtr-matriz-thumb{width:74px;height:56px;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#f1f3f5}.vtr-matriz-thumb img{width:100%;height:100%;object-fit:contain}.vtr-matriz-thumb>span{color:#87919a;font-size:10px;text-align:center;font-weight:800}.vtr-matriz-dados{min-width:0;display:grid;gap:3px}.vtr-matriz-dados strong{color:#1c2730;font-size:.9rem}.vtr-matriz-dados small{color:#66727c;font-size:.75rem;line-height:1.3}.vtr-matriz-item.vtr-sem-matriz{cursor:not-allowed;opacity:.7}.vtr-matriz-aviso{grid-column:2/4;color:#9c3540;font-size:.7rem}
+@media(max-width:700px){.vtr-matriz-card{padding:12px}.vtr-matriz-toolbar{align-items:stretch;flex-direction:column}.vtr-matriz-toolbar label{min-width:0}.vtr-matriz-toolbar button{width:100%}.vtr-matriz-count{padding:4px}.vtr-matriz-print{margin-left:0}.vtr-matriz-lista{grid-template-columns:1fr;max-height:none}}
 </style>
 </body>
 </html>
