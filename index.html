@@ -22670,21 +22670,47 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         .sort(function (a, b) { return String(a.prefixo || '').localeCompare(String(b.prefixo || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }); });
     }
 
+    function rodasMatrizCardViatura_(v) {
+      if (v && v._tipoMatriz === 'trailblazer') return 4;
+      if (v && ['lander', 'scrambler', 'tiger'].indexOf(v._tipoMatriz) !== -1) return 2;
+      const modalidade = normalizarTexto(v && v.modalidade || '');
+      return modalidade.includes('ROCAM') || modalidade.includes('MOTO') ? 2 : 4;
+    }
+
+    function nomeModeloMatrizCardViatura_(v) {
+      const texto = String(v && v.modeloAno || '').trim();
+      const semAno = texto.replace(/\s*[/|·-]?\s*\b(?:19|20)\d{2}\b.*$/i, '').trim();
+      return semAno || texto || 'Modelo não informado';
+    }
+
+    function renderColunaMatrizCardsViaturas_(titulo, viaturas) {
+      const grupos = new Map();
+      viaturas.forEach(function (v) {
+        const nome = nomeModeloMatrizCardViatura_(v);
+        const chave = normalizarTexto(nome) || 'MODELO_NAO_INFORMADO';
+        if (!grupos.has(chave)) grupos.set(chave, { nome: nome, viaturas: [] });
+        grupos.get(chave).viaturas.push(v);
+      });
+      const blocos = Array.from(grupos.values()).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' }); });
+      return `<section class="vtr-matriz-coluna" data-vtr-coluna><h2>${titulo} <small>(${viaturas.length})</small></h2>${blocos.length ? blocos.map(function (grupo) { return `<section class="vtr-matriz-grupo" data-vtr-grupo><h3>${escapar(grupo.nome)} <small>(${grupo.viaturas.length})</small></h3><div class="vtr-matriz-lista">${grupo.viaturas.map(function (v) { const tipo = v._tipoMatriz, marcado = (APP.matrizCardsViaturasSelecionadas || new Set()).has(String(v.prefixo)), img = tipo ? urlMatrizCardViatura_(tipo, true) : ''; return `<label class="vtr-matriz-item ${tipo ? '' : 'vtr-sem-matriz'}" data-vtr-busca="${escaparAttr([v.prefixo, v.modeloAno, v.modalidade].join(' ').toLocaleLowerCase('pt-BR'))}"><input type="checkbox" data-vtr-matriz-id="${escaparAttr(v.prefixo)}" ${marcado ? 'checked' : ''} ${tipo ? '' : 'disabled'}><span class="vtr-matriz-thumb">${tipo ? `<img src="${escaparAttr(img)}" alt="${escaparAttr(v.modeloAno || '')}" loading="lazy">` : '<span>SEM MATRIZ</span>'}</span><span class="vtr-matriz-dados"><strong>${escapar(v.prefixo || 'Sem prefixo')}</strong><small>${escapar(v.modeloAno || 'Modelo/ano não informado')}</small></span>${tipo ? '' : '<small class="vtr-matriz-aviso">Modelo sem matriz cadastrada</small>'}</label>`; }).join('')}</div></section>`; }).join('') : '<p>Nenhuma viatura cadastrada nesta categoria.</p>'}</section>`;
+    }
+
     function renderizarMatrizCardsViaturas() {
       const alvo = document.getElementById('appConteudo');
       if (!alvo) return;
       const lista = listaMatrizCardsViaturas_();
       const selecionadas = APP.matrizCardsViaturasSelecionadas || new Set();
-      const selecionaveis = lista.filter(function (v) { return !!v._tipoMatriz; });
+      const quatroRodas = lista.filter(function (v) { return rodasMatrizCardViatura_(v) === 4; });
+      const duasRodas = lista.filter(function (v) { return rodasMatrizCardViatura_(v) === 2; });
       alvo.innerHTML = `<div class="page-wrap">
         <div class="page-header"><div class="page-header-row"><div><div class="page-kicker">Padronização para impressão</div><h1>Matriz Card de Viaturas</h1><p>Selecione as viaturas e gere os cards em tamanho físico de 100 × 70,70 mm para impressão em folha A4.</p></div><div class="page-actions"><button class="btn-page" type="button" onclick="abrirViaturas()">VOLTAR PARA VIATURAS</button></div></div></div>
         <section class="modal-card vtr-matriz-card">
           <div class="vtr-matriz-toolbar"><label>Localizar viatura<input id="vtrMatrizBusca" type="search" placeholder="Prefixo, modelo ou ano" value="${escaparAttr(APP.matrizCardsViaturasBusca || '')}"></label><button class="btn-page" type="button" onclick="selecionarTodasMatrizCardsViaturas()">SELECIONAR TODAS</button><button class="btn-page" type="button" onclick="limparMatrizCardsViaturas()">LIMPAR SELEÇÃO</button><span class="vtr-matriz-count"><strong id="vtrMatrizSelecionadas">${selecionadas.size}</strong> selecionada(s)</span><button class="btn-page vtr-matriz-print" id="vtrMatrizImprimir" type="button" onclick="imprimirMatrizCardsViaturas()" ${selecionadas.size ? '' : 'disabled'}>GERAR PDF / IMPRIMIR</button></div>
           <p class="vtr-matriz-instrucao">O PDF será diagramado com até 8 cards por folha (2 × 4). Na impressão, selecione tamanho real / escala 100% e desative cabeçalhos e rodapés.</p>
-          <div class="vtr-matriz-lista" id="vtrMatrizLista">${lista.length ? lista.map(function (v) { const tipo = v._tipoMatriz, marcado = selecionadas.has(String(v.prefixo)), img = tipo ? urlMatrizCardViatura_(tipo, true) : ''; return `<label class="vtr-matriz-item ${tipo ? '' : 'vtr-sem-matriz'}" data-vtr-busca="${escaparAttr([v.prefixo, v.modeloAno, v.modalidade].join(' ').toLocaleLowerCase('pt-BR'))}"><input type="checkbox" data-vtr-matriz-id="${escaparAttr(v.prefixo)}" ${marcado ? 'checked' : ''} ${tipo ? '' : 'disabled'}><span class="vtr-matriz-thumb">${tipo ? `<img src="${escaparAttr(img)}" alt="" loading="lazy">` : '<span>SEM<br>MATRIZ</span>'}</span><span class="vtr-matriz-dados"><strong>${escapar(v.prefixo || 'Sem prefixo')}</strong><small>${escapar(v.modeloAno || 'Modelo/ano não informado')} · ${escapar(v.modalidade || 'Modalidade não informada')}</small></span>${tipo ? '' : '<small class="vtr-matriz-aviso">Modelo sem matriz cadastrada</small>'}</label>`; }).join('') : '<p>Nenhuma viatura cadastrada.</p>'}</div>
+          <div class="vtr-matriz-colunas" id="vtrMatrizLista">${renderColunaMatrizCardsViaturas_('VIATURAS 4 RODAS', quatroRodas)}${renderColunaMatrizCardsViaturas_('VIATURAS 2 RODAS', duasRodas)}</div>
         </section></div>`;
       const busca = alvo.querySelector('#vtrMatrizBusca');
-      if (busca) busca.addEventListener('input', function () { APP.matrizCardsViaturasBusca = this.value; const termo = normalizarTexto(this.value); alvo.querySelectorAll('.vtr-matriz-item').forEach(function (item) { item.hidden = termo && !normalizarTexto(item.dataset.vtrBusca || '').includes(termo); }); });
+      if (busca) busca.addEventListener('input', function () { APP.matrizCardsViaturasBusca = this.value; const termo = normalizarTexto(this.value); alvo.querySelectorAll('.vtr-matriz-item').forEach(function (item) { item.hidden = !!termo && !normalizarTexto(item.dataset.vtrBusca || '').includes(termo); }); alvo.querySelectorAll('[data-vtr-grupo]').forEach(function (grupo) { grupo.hidden = !grupo.querySelector('.vtr-matriz-item:not([hidden])'); }); alvo.querySelectorAll('[data-vtr-coluna]').forEach(function (coluna) { coluna.hidden = !coluna.querySelector('.vtr-matriz-item:not([hidden])'); }); });
       alvo.querySelectorAll('[data-vtr-matriz-id]').forEach(function (check) { check.addEventListener('change', function () { const selecionadasAtual = APP.matrizCardsViaturasSelecionadas || (APP.matrizCardsViaturasSelecionadas = new Set()); if (this.checked) selecionadasAtual.add(String(this.dataset.vtrMatrizId)); else selecionadasAtual.delete(String(this.dataset.vtrMatrizId)); atualizarContagemMatrizCardsViaturas_(); }); });
     }
 
@@ -25651,7 +25677,9 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
 </style>
 <style id="ft-matriz-card-viaturas-v153">
 .page-actions .vtr-matriz-open{background:#fff;color:#34404a;border-color:#aeb8c2}.page-actions .vtr-matriz-open:hover{background:#eef2f5}.vtr-matriz-card{padding:18px}.vtr-matriz-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.vtr-matriz-toolbar label{display:grid;gap:6px;min-width:230px;color:#34404a;font-size:.82rem;font-weight:800}.vtr-matriz-toolbar input{height:42px;padding:8px 12px;border:1px solid #cbd3da;border-radius:12px;background:#fff;font:inherit}.vtr-matriz-count{padding:11px 4px;color:#34404a}.vtr-matriz-print{margin-left:auto}.vtr-matriz-instrucao{margin:12px 0;color:#5d6871;font-size:.85rem}.vtr-matriz-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;max-height:min(65vh,720px);overflow:auto;padding:2px}.vtr-matriz-item{min-width:0;display:grid;grid-template-columns:20px 74px minmax(0,1fr);align-items:center;gap:10px;padding:9px 10px;border:1px solid #d5dce2;border-radius:12px;background:#fff;cursor:pointer}.vtr-matriz-item:hover{border-color:#788692;background:#f8fafb}.vtr-matriz-item[hidden]{display:none}.vtr-matriz-item input{width:18px;height:18px;accent-color:#314351}.vtr-matriz-thumb{width:74px;height:56px;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#f1f3f5}.vtr-matriz-thumb img{width:100%;height:100%;object-fit:contain}.vtr-matriz-thumb>span{color:#87919a;font-size:10px;text-align:center;font-weight:800}.vtr-matriz-dados{min-width:0;display:grid;gap:3px}.vtr-matriz-dados strong{color:#1c2730;font-size:.9rem}.vtr-matriz-dados small{color:#66727c;font-size:.75rem;line-height:1.3}.vtr-matriz-item.vtr-sem-matriz{cursor:not-allowed;opacity:.7}.vtr-matriz-aviso{grid-column:2/4;color:#9c3540;font-size:.7rem}
-@media(max-width:700px){.vtr-matriz-card{padding:12px}.vtr-matriz-toolbar{align-items:stretch;flex-direction:column}.vtr-matriz-toolbar label{min-width:0}.vtr-matriz-toolbar button{width:100%}.vtr-matriz-count{padding:4px}.vtr-matriz-print{margin-left:0}.vtr-matriz-lista{grid-template-columns:1fr;max-height:none}}
+.vtr-matriz-colunas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.vtr-matriz-coluna{min-width:0;padding:12px;border:1px solid #d5dce2;border-radius:14px;background:#f8fafb}.vtr-matriz-coluna>h2{margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid #cbd3da;color:#24313b;font-size:1rem}.vtr-matriz-coluna>h2 small,.vtr-matriz-grupo>h3 small{color:#66727c;font-size:.78em}.vtr-matriz-grupo{margin:0 0 12px}.vtr-matriz-grupo[hidden],.vtr-matriz-coluna[hidden]{display:none}.vtr-matriz-grupo>h3{margin:0 0 7px;color:#43515c;font-size:.85rem}.vtr-matriz-grupo .vtr-matriz-lista{max-height:none;grid-template-columns:1fr;overflow:visible;padding:0}.vtr-matriz-item{grid-template-columns:20px 132px minmax(0,1fr);gap:10px}.vtr-matriz-thumb{width:132px;height:94px;background:#edf0f2}.vtr-matriz-thumb img{width:100%;height:100%;object-fit:contain;transform:scale(1.06)}
+@media(max-width:800px){.vtr-matriz-colunas{grid-template-columns:1fr}.vtr-matriz-coluna{padding:10px}}
+@media(max-width:700px){.vtr-matriz-card{padding:12px}.vtr-matriz-toolbar{align-items:stretch;flex-direction:column}.vtr-matriz-toolbar label{min-width:0}.vtr-matriz-toolbar button{width:100%}.vtr-matriz-count{padding:4px}.vtr-matriz-print{margin-left:0}.vtr-matriz-item{grid-template-columns:20px 112px minmax(0,1fr)}.vtr-matriz-thumb{width:112px;height:82px}.vtr-matriz-thumb img{transform:scale(1.03)}}
 </style>
 </body>
 </html>
