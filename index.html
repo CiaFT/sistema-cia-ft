@@ -22655,13 +22655,14 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
         mostrarToastFt('Acesso restrito', 'A MATRIZ CARD está disponível somente para Gestor, Enc Adm e Aux Adm.', 'erro');
         return;
       }
+      APP.matrizCardsViaturasSelecionadas = new Set();
+      APP.matrizCardsViaturasBusca = '';
+      const temDadosEmMemoria = !!APP.dadosViaturas;
+      if (temDadosEmMemoria) renderizarMatrizCardsViaturas();
       carregarDadosViaturas(false, true).then(function () {
-        if (!document.getElementById('viaturasConteudo')) return;
-        APP.matrizCardsViaturasSelecionadas = new Set();
-        APP.matrizCardsViaturasBusca = '';
-        renderizarMatrizCardsViaturas();
+        if (document.getElementById('vtrMatrizLista')) renderizarMatrizCardsViaturas();
       }).catch(function (erro) {
-        mostrarToastFt('MATRIZ CARD indisponível', erro.message || String(erro), 'erro');
+        if (!temDadosEmMemoria) mostrarToastFt('MATRIZ CARD indisponível', erro.message || String(erro), 'erro');
       });
     }
 
