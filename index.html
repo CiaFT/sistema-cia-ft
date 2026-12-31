@@ -20028,7 +20028,12 @@ async function abrirCompetenciaRetroativaRevistaArmario(botao) {
       const validacao = validarResenhaEscala();
       if (!validacao.ok) {
         mostrarValidacaoResenha(validacao.erros);
-        mostrarToastFt('Resenha não enviada', 'Corrija os campos obrigatórios antes de enviar.');
+        const falhasViatura = validacao.erros.filter(function (erro) { return /viatura|moto|prefixo/i.test(erro); });
+        const posto = normalizarTexto((APP.usuario && (APP.usuario.postoGrad || APP.usuario.graduacao || APP.usuario.posto)) || '');
+        if (falhasViatura.length && /\b(?:SGT|SARGENTO)\b/.test(posto)) {
+          window.alert('ATENÇÃO, SARGENTO: a resenha não pode ser enviada.\n\nToda equipe de Tático precisa ter uma viatura identificada, e cada policial ROCAM precisa ter a moto correspondente atribuída.\n\n' + falhasViatura.join('\n'));
+        }
+        mostrarToastFt('Resenha não enviada', falhasViatura.length ? 'Identifique a viatura de cada equipe Tático e a moto de cada policial ROCAM.' : 'Corrija os campos obrigatórios antes de enviar.');
         return;
       }
 
